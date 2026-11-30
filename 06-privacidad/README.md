@@ -40,6 +40,29 @@ El curso usa como referencia la charla TED de Glenn Greenwald, [*Why privacy mat
 
 **Conclusión del curso:** la privacidad permite la **autonomía**, la **creatividad** y el **disenso**, elementos esenciales de la libertad personal y de las sociedades democráticas. Cuando se erosiona, las personas cambian su conducta, limitan sus opciones y pierden control sobre su vida.
 
+## Cómo abordar la privacidad
+
+El primer paso es **reconocer que la privacidad importa**. El segundo, pensar cómo asegurar que el software ofrezca una privacidad adecuada si recopila información de personas.
+
+### Regla de oro: no recopilar
+
+La forma **más simple y más eficaz** de proteger la privacidad es **no recopilar información personal a menos que sea absolutamente necesaria**.
+
+> Si no recopilas un dato, no lo puedes filtrar después ni tienes que decidir cómo evitar su mal uso. Eliminar los datos innecesarios es siempre lo mejor para la privacidad.
+
+### Si no hay más remedio que recopilar
+
+1. **Minimiza:** guarda solo la información personal que de verdad necesitas.
+2. **Protege:** aplica las protecciones adecuadas, como mínimo las que exigen las leyes y regulaciones.
+3. **Revisa qué normas aplican:** puede ser complicado, porque muchas leyes y regulaciones pueden aplicar a la vez (según el país del usuario, el sector, el tipo de dato…).
+
+| Pregunta | Si la respuesta es "no"… |
+| --- | --- |
+| ¿Necesito este dato para que el sistema funcione? | No lo pidas |
+| ¿Necesito el dato completo? | Guarda solo una parte (por ejemplo, el año de nacimiento en vez de la fecha completa) |
+| ¿Necesito guardarlo para siempre? | Define un plazo y bórralo cuando venza |
+| ¿Necesito que sea identificable? | Anonimízalo o seudonimízalo |
+
 ## Qué significa para un desarrollador
 
 Proteger la privacidad empieza con **intención**:
@@ -61,4 +84,5 @@ res.json({ id: user.id, name: user.name });
 - **Privacidad = proteger los datos personales contra el abuso.**
 - Seguridad y privacidad están **relacionadas pero son distintas**: la seguridad es necesaria, pero no suficiente.
 - La privacidad sostiene la **autonomía y la libertad**.
+- La mejor protección es **no recopilar**; si no queda más remedio, **minimizar y proteger**, como mínimo según la ley.
 - Como desarrollador: **recopila lo mínimo, define su manejo y cumple la ley**.
