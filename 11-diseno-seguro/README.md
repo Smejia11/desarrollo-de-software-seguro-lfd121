@@ -82,6 +82,141 @@ Los principios de diseño seguro son atemporales porque se centran en el **compo
 
 Recuerda: son **reglas prácticas**. Piensa en ellos al dividir tu problema, pero puede haber buenas razones para no aplicar alguno. **No reemplazan pensar; te guían mientras piensas.**
 
+## Mínimo privilegio en detalle
+
+Cada usuario (persona o programa) debe operar con los **menos privilegios posibles**. En general: **no permitas leer ni escribir información si ese usuario no lo necesita**.
+
+Esto **limita el daño** de un ataque y **reduce la complejidad** de las interacciones de seguridad. Aplica incluso dentro de un programa: idealmente, solo la **parte más pequeña** que necesita privilegios debería tenerlos (sin llegar a complicar tanto el programa que deje de ser simple).
+
+### Diagrama 1 · La idea central: el "radio de daño"
+
+Si un atacante compromete tu aplicación, **hereda los privilegios que tenga la aplicación**. Con mínimo privilegio, el daño posible es mucho menor.
+
+```mermaid
+flowchart LR
+    A[Atacante] -->|explota una vulnerabilidad| APP[API comprometida]
+
+    subgraph SIN["Sin mínimo privilegio"]
+        APP -->|usuario admin de la BD| BD1[(Todas las bases de datos)]
+        BD1 --> D1[Lee, modifica y borra TODO]
+    end
+```
+
+```mermaid
+flowchart LR
+    A[Atacante] -->|explota una vulnerabilidad| APP[API comprometida]
+
+    subgraph CON["Con mínimo privilegio"]
+        APP -->|usuario con permisos solo sobre cotizaciones| BD2[(Colección cotizaciones)]
+        BD2 --> D2[Daño limitado a esa colección]
+        APP -.->|acceso denegado| OTRAS[(Usuarios, pagos, configuración)]
+    end
+```
+
+### Diagrama 2 · Cómo decidir qué privilegios dar
+
+Las técnicas, en orden de preferencia: **lo mejor es no dar privilegios**; si no se puede, darlos mínimos, quitarlos pronto o al menos acortar su duración.
+
+```mermaid
+flowchart TD
+    INICIO[Un componente pide un privilegio] --> Q1{¿Se puede evitar<br/>darle privilegios especiales?}
+    Q1 -->|Sí| OK1[No se los des<br/>Es la mejor opción]
+    Q1 -->|No| Q2[Dale solo los mínimos<br/>usuario o rol con derechos limitados]
+    Q2 --> Q3{¿Puede soltarlos<br/>de forma permanente?}
+    Q3 -->|Sí| OK2[Suéltalos lo antes posible<br/>un ataque posterior ya no los aprovecha]
+    Q3 -->|No| OK3[Limita cuánto tiempo<br/>están activos]
+    OK2 --> FIN[Además: separa en módulos,<br/>usa sandbox y reduce la superficie de ataque]
+    OK3 --> FIN
+    OK1 --> FIN
+```
+
+### Diagrama 3 · Dividir en módulos con desconfianza mutua
+
+Separa la parte que necesita privilegios del resto. El módulo privilegiado **no debe confiar del todo** en los demás (**diseño de desconfianza mutua**): así, si una parte cae, el atacante no obtiene todo de inmediato.
+
+```mermaid
+flowchart LR
+    U[Usuario o atacante] --> PUB
+
+    subgraph C1["Contenedor 1 · sin privilegios"]
+        PUB[API pública<br/>interfaz y lógica general]
+    end
+
+    subgraph C2["Contenedor 2 · privilegiado"]
+        PRIV[Servicio de pagos<br/>única parte con acceso a claves]
+        VAL{Valida cada petición<br/>no confía en la API pública}
+    end
+
+    PUB -->|petición acotada| VAL
+    VAL -->|válida| PRIV
+    VAL -->|inválida| RECH[Rechazada]
+    PRIV --> SECRETO[(Claves y datos sensibles)]
+```
+
+Mecanismos de separación: **contenedores, máquinas virtuales, Linux seccomp** y *wrappers* de seguridad. Hay que **configurarlos bien** y limitar los privilegios de cada parte. **No son infalibles**, pero hacen más difícil el ataque y reducen el daño.
+
+### Diagrama 4 · Reducir la superficie de ataque
+
+La **superficie de ataque** es el conjunto de operaciones (API, puertos de red abiertos…) a las que puede llegar un atacante. Cada operación pública es una puerta más.
+
+**Antes:** todo expuesto a Internet.
+
+```mermaid
+flowchart LR
+    I1((Internet)) --> E1["/cotizar"]
+    I1 --> E2["/admin/usuarios"]
+    I1 --> E3["/debug/config"]
+    I1 --> E4["/reportes/internos"]
+```
+
+**Después:** a Internet solo llega lo que el público necesita; lo interno queda en la red interna y el debug desaparece.
+
+```mermaid
+flowchart LR
+    I2((Internet)) --> F1["/cotizar"]
+    RED[Red interna o VPN] --> F2["/admin/usuarios"]
+    RED --> F4["/reportes/internos"]
+    X["/debug eliminado<br/>en producción"]
+```
+
+Pregúntate en cada operación pública: **¿de verdad el público necesita acceder?** Si no, no la expongas. En especial, **no dejes operaciones de debug en producción**: son una fuente común de problemas.
+
+### Resumen de técnicas
+
+| # | Técnica | Ejemplo |
+| --- | --- | --- |
+| 1 | **Evitar dar privilegios especiales** (lo mejor) | En Linux, evitar programas `setuid`/`setgid`; usar `sudo` para pedir privilegios de forma explícita |
+| 2 | **Minimizar privilegios y acceso a datos** | Ejecutar con un usuario de sistema limitado, no con `root`; limitar al usuario de BD (SQL `GRANT`, ACL de Redis, roles de MongoDB) |
+| 3 | **Soltar privilegios cuanto antes**, de forma permanente | Un proceso que arranca con privilegios para abrir el puerto 443 y luego los suelta |
+| 4 | **Si no se pueden soltar, limitar su duración** | Menos eficaz, pero reduce lo que puede hacer un atacante con acciones limitadas |
+| 5 | **Dividir en módulos** y restringir los privilegiados | Separar la interfaz de la parte privilegiada (diagrama 3) |
+| 6 | **Reducir la superficie de ataque** | No exponer endpoints internos ni de debug (diagrama 4) |
+| 7 | **Validar toda la entrada** antes de aceptarla | Sin que se pueda saltar: eso es la **mediación completa** (siguiente tema) |
+| 8 | **Ejecutar en un sandbox** | Un entorno con capacidades restringidas a propósito |
+| 9 | **Restringir permisos de archivos y recursos** | Nada escribible por todos (y legible por todos, rara vez); en Android, otra app podría modificarlo |
+
+#### Ejemplos en tu stack
+
+```js
+// MongoDB: usuario de la API solo con lectura y escritura en su base de datos
+db.createUser({
+  user: 'api_cotizador',
+  pwd: passwordFromVault(),
+  roles: [{ role: 'readWrite', db: 'cotizaciones' }],   // no 'root', no 'dbAdminAnyDatabase'
+});
+```
+
+```dockerfile
+# Contenedor: no ejecutar como root
+FROM node:22-alpine
+WORKDIR /app
+COPY --chown=node:node . .
+USER node
+CMD ["node", "server.js"]
+```
+
+> 🗒️ **Nota del curso:** los permisos incorrectos son una causa tan común de vulnerabilidades que están en el CWE Top 25 (n.º 22 en 2021 y n.º 15 en 2019): **CWE-732** (*Incorrect Permission Assignment for Critical Resource*). Es todavía peor si los permisos **por defecto** son inseguros: **CWE-276** (*Incorrect Default Permissions*).
+
 ## Ideas clave
 
 - **Diseño** = dividir el software en componentes y decidir cómo interactúan (arquitectura, no interfaz).
@@ -91,3 +226,7 @@ Recuerda: son **reglas prácticas**. Piensa en ellos al dividir tu problema, per
 - **La confianza no es absoluta**: los secretos se quedan del lado confiable.
 - Los **8 principios de Saltzer y Schroeder** (1975): mínimo privilegio, mediación completa, economía de mecanismo, diseño abierto, valores por defecto seguros, separación de privilegios, mínimo mecanismo común y aceptabilidad psicológica.
 - **Separación de privilegios** = varias condiciones para acceder (como MFA); dividir un programa en partes con distintos privilegios es **mínimo privilegio**.
+- **Mínimo privilegio**: un atacante hereda los privilegios del componente que compromete; cuantos menos tenga, menor el daño.
+- Orden de preferencia: **no dar privilegios → darlos mínimos → soltarlos pronto → acortar su duración**.
+- Reduce la **superficie de ataque**: nada público que no haga falta, y **nada de debug en producción**.
+- Permisos incorrectos = **CWE-732**; permisos por defecto inseguros = **CWE-276**.
