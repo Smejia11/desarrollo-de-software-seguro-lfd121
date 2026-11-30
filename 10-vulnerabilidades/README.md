@@ -77,9 +77,63 @@ Confirmaremos la recepción en un máximo de 3 días hábiles
 y te mantendremos informado hasta publicar la corrección.
 ```
 
-## CVE: la necesidad de rastrear vulnerabilidades
+## CVE: Common Vulnerabilities and Exposures
 
-Hay tanto software y tantas vulnerabilidades que hace falta **rastrearlas**. Esa necesidad llevó a crear **CVE** (*Common Vulnerabilities and Exposures*), que se ve a continuación en el curso.
+Hay tanto software y tantas vulnerabilidades que hace falta **rastrearlas**. Para eso existe **CVE**: un **diccionario global** de (algunas) vulnerabilidades de ciberseguridad divulgadas públicamente. Su objetivo es **facilitar que se comparta información** sobre vulnerabilidades.
+
+### Qué tiene cada entrada CVE
+
+- Un **identificador único** (ID).
+- Una **descripción breve**.
+- Al menos una **referencia pública**.
+
+### Formato del ID
+
+```
+CVE-AÑO-NÚMERO
+CVE-2014-0160   ← Heartbleed, vulnerabilidad de OpenSSL reportada en 2014
+```
+
+Ejemplo: [CVE-2014-0160](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2014-0160) es **Heartbleed**, una vulnerabilidad de OpenSSL reportada en 2014.
+
+> **Ojo con el número:** `CVE-2025-50000` **no** significa que sea la vulnerabilidad número 50 000 de 2025. Cada CNA recibe un **bloque de números** para asignar; el número solo indica que la CNA que lo asignó estaba autorizada a usarlo.
+
+### Dónde consultarlos
+
+Bases de datos como la [NVD de EE. UU.](https://nvd.nist.gov/) (*National Vulnerability Database*) registran el conjunto público actual de entradas CVE.
+
+### Quién asigna los CVE: las CNA
+
+Los CVE los asigna una **CNA** (*CVE Numbering Authority*): una organización autorizada a asignar IDs CVE a vulnerabilidades de productos dentro de un **alcance definido de antemano**.
+
+| Tipo de CNA | Ejemplo | Alcance |
+| --- | --- | --- |
+| **CNA principal** o "**de último recurso**" | [MITRE](https://www.mitre.org/) | Asigna un CVE cuando ninguna otra organización está autorizada |
+| **Grandes proveedores** | Microsoft, Red Hat | Sus propios productos |
+| **Coordinadores externos** | [CERT Coordination Center](https://sei.cmu.edu/about/divisions/cert/index.cfm) | Vulnerabilidades que coordinan |
+
+### Por qué muchas vulnerabilidades no tienen CVE
+
+| Motivo | Explicación |
+| --- | --- |
+| **Nadie lo pidió** | Solo se asigna un CVE si alguien lo solicita a una CNA |
+| **Alcance limitado** | Solo cubre software **publicado**, incluidas versiones preliminares de uso amplio |
+| **Software a medida y servicios en línea** | En general no se asignan CVE al software hecho a medida que no se distribuye ni a los servicios en línea |
+
+Aun con estos límites, CVE es **el método más usado** para dar un identificador único a cada vulnerabilidad pública, así que hay que conocerlo.
+
+### En el día a día (Node.js)
+
+`npm audit` y herramientas como Dependabot reportan vulnerabilidades de tus dependencias con su identificador, normalmente un CVE o un aviso de GitHub (GHSA) vinculado a un CVE:
+
+```bash
+npm audit
+# lodash  <4.17.21
+# Severity: high
+# Command Injection in lodash - https://github.com/advisories/GHSA-35jh-r3h4-6jhm
+```
+
+Con el ID puedes buscar en la NVD qué versiones afecta y cuál es la corrección.
 
 ## Ideas clave
 
@@ -89,3 +143,5 @@ Hay tanto software y tantas vulnerabilidades que hace falta **rastrearlas**. Esa
 - Con tantas vulnerabilidades conocidas, hace falta una forma **estándar de identificarlas**.
 - **Divulgación coordinada**: reporte privado → embargo (14–90 días) → divulgación pública, que ocurre **igual** si el proveedor no corrige.
 - Como proveedor: **facilita los reportes** (`SECURITY.md`), ten **canales privados** y **corrige rápido**.
+- **CVE** = diccionario global de vulnerabilidades públicas, con formato `CVE-AÑO-NÚMERO`; el número **no** es un contador anual.
+- Los asignan las **CNA** (MITRE es la de último recurso); muchas vulnerabilidades **no tienen CVE**.
