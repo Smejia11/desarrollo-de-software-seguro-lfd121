@@ -38,6 +38,7 @@ El curso se organiza en tres partes:
 
 1. [Conceptos básicos de seguridad](01-fundamentos-de-seguridad/README.md) — tríada CIA y AAA
 2. [Requisitos de seguridad](02-requisitos-de-seguridad/README.md) — qué son, leyes y regulaciones, dónde registrarlos
+3. [Objetivos comunes de seguridad](03-objetivos-de-seguridad/README.md) — de los objetivos a los requisitos, no repudio
 
 ## Progreso
 
@@ -45,6 +46,7 @@ El curso se organiza en tres partes:
 | --- | --- |
 | Conceptos básicos de seguridad | Completado |
 | Requisitos de seguridad | Completado |
+| Objetivos comunes de seguridad | Completado |
 | Parte 1 — Requisitos, diseño y reutilización | Pendiente |
 | Parte 2 — Implementación | Pendiente |
 | Parte 3 — Verificación y temas especializados | Pendiente |
