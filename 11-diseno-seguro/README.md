@@ -419,6 +419,18 @@ Pasa lo mismo con las **apps móviles** que hacen todas las comprobaciones de se
 
 > La regla es la misma para navegador, app móvil o cualquier cliente: **todo lo que está fuera de la frontera de confianza puede estar controlado por el atacante**.
 
+### Ojo: no es "servidor bueno, cliente malo"
+
+El mensaje **no** es que el servidor siempre sea confiable y el cliente nunca. Lo que importa es que, en casi todos los casos, **el código en el que necesitas confiar debe ejecutarse en un entorno en el que puedas confiar**.
+
+| Si escribes… | Confías en | No confías en |
+| --- | --- | --- |
+| Una **API** (servidor) | Tu servidor, su sistema operativo y su runtime | Los clientes: navegadores, apps, Postman… |
+| Un **navegador web** (cliente) | Los servicios del sistema operativo local | Los **servidores web remotos** arbitrarios: algunos pueden enviar datos maliciosos |
+| Un **backend que consume la API de un tercero** | Tu propio servidor | Las **respuestas del tercero**: hay que validarlas igual que cualquier entrada |
+
+> La confianza depende del **entorno**, no de si el código corre en un cliente o en un servidor. La pregunta clave es siempre: **¿de qué lado de la frontera de confianza está esto?**
+
 > Antipatrón típico: un frontend que se conecta **directamente** a la base de datos con credenciales incrustadas en el código del navegador. Cualquiera puede extraer esas credenciales y hacer lo que permitan. Toda petición debe pasar por una **API en el servidor**.
 
 ## Ideas clave
@@ -437,3 +449,5 @@ Pasa lo mismo con las **apps móviles** que hacen todas las comprobaciones de se
 - Web: nada sensible dentro del **DOCROOT**. Configuración: mejor **directorios `.d`** con permisos estrictos para los secretos. APIs: **sin escrituras innecesarias** y solo el **dueño** modifica sus datos.
 - Suelta los privilegios **en todos los caminos**, incluido el de error (`finally`). Mala gestión de privilegios = **CWE-269**.
 - **Mediación completa**: cada petición de fuera de la frontera de confianza se comprueba (autorización y entrada válida) **en un componente de confianza**, sin atajos ni excepciones. Nunca confíes en comprobaciones hechas en un sistema que controla el atacante.
+- Validar en el cliente (HTML, JavaScript, WASM, app móvil) es **comodidad**; la **seguridad** se valida en el entorno de confianza, y eso **no es duplicar**.
+- No es "servidor bueno, cliente malo": la confianza depende del **entorno**. El código en el que confías debe correr en un entorno de confianza.
