@@ -499,6 +499,69 @@ GRANT SELECT ON cotizaciones_publicas TO app_cliente;   -- nada de INSERT, UPDAT
 
 > Antipatrón típico: un frontend que se conecta **directamente** a la base de datos con credenciales incrustadas en el código del navegador. Cualquiera puede extraer esas credenciales y hacer lo que permitan. Toda petición debe pasar por una **API en el servidor**.
 
+## El resto de los principios de Saltzer y Schroeder en detalle
+
+Además del mínimo privilegio y la mediación completa, estos son los otros principios de S&S, que siguen siendo muy relevantes hoy.
+
+### Economía de mecanismo (simplicidad)
+
+La parte del sistema de la que depende la seguridad debe ser **lo más simple y pequeña posible**: así es **más fácil de revisar** y **más difícil equivocarse**.
+
+El software moderno suele tener mucha funcionalidad y no todo puede ser simple, pero **al menos la parte de la que depende la seguridad** sí debe serlo.
+
+> Ejemplo: toda la lógica de autorización en **un solo módulo** pequeño y bien probado, no repartida en `if` por todo el código.
+
+### Diseño abierto
+
+La protección **no debe depender de que el atacante no la conozca**. Actúa como si el mecanismo fuera público y confía solo en el secreto de **pocos elementos fáciles de cambiar**, como contraseñas o claves privadas.
+
+- Un diseño abierto permite un **amplio escrutinio público** y ayuda a confirmar que el sistema es adecuado.
+- En sistemas muy distribuidos **no es realista mantener secretos** en la implementación: los descompiladores y el hardware comprometido los exponen rápido.
+- El **software de código abierto** (*open source*) aplica este principio: cualquiera puede revisar y mejorar el código. Ojo: el beneficio solo existe si **de verdad se revisa**.
+
+### Valores por defecto seguros
+
+La instalación **por defecto** debe ser la **segura**. Si no es seguro que algo deba permitirse, **no se permite**.
+
+- **No distribuyas software con contraseñas vacías o por defecto**: exige crear una contraseña nueva al instalarlo. Así, quien lo instale rápido no queda con una contraseña conocida.
+- Asegúrate de que los **permisos por defecto** sean seguros (**CWE-276**: *Incorrect Default Permissions*).
+
+```js
+// ❌ Valor por defecto inseguro
+const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
+
+// ✅ Si no está configurada, no arranca
+const adminPassword = process.env.ADMIN_PASSWORD;
+if (!adminPassword) throw new Error('ADMIN_PASSWORD es obligatoria: define una contraseña antes de iniciar');
+```
+
+### Separación de privilegios (por ejemplo, 2FA)
+
+El acceso debe depender de **más de una condición**, para que romper una no lo rompa todo.
+
+> En resumen: si tu software tiene un **login**, debe **soportar la autenticación en dos factores (2FA)**.
+
+### Mínimo mecanismo común (minimizar lo compartido)
+
+Reduce los mecanismos compartidos cuando quienes los comparten tienen **privilegios distintos**. Evita compartir archivos, directorios, ejecución en el núcleo del sistema operativo o equipos con entidades no confiables.
+
+- **En la nube** hay un compromiso: tu programa puede correr en un entorno compartido con un adversario. Suele ser aceptable porque el proveedor ofrece **mejor aislamiento** y un equipo con más experiencia vigilando los sistemas que el tuyo. Aun así, **todo lo que compartes con un atacante es una vía más de ataque**.
+- Si ese riesgo es demasiado para tu aplicación, considera entornos **de un solo inquilino** (*single-tenant*) o una **nube privada**.
+
+> Compartir reduce costos, pero puede aumentar los riesgos: la decisión depende de tus necesidades de seguridad.
+
+### Aceptabilidad psicológica (fácil de usar)
+
+La interfaz debe ser **fácil de usar**, para que la gente aplique los mecanismos de protección **de forma rutinaria y correcta**.
+
+- Hay menos errores cuando las funciones de seguridad encajan con el **modelo mental** que tiene el usuario de lo que quiere proteger.
+- Mucha gente cree que siempre hay que elegir entre **seguridad o usabilidad**, pero **a menudo no es así**.
+- Lo difícil de usar suele ser **inseguro en la práctica**, porque la gente busca **cómo saltárselo**. La mala usabilidad muestra que el software **no se diseñó para ser seguro**.
+
+> Un buen diseño consigue que **seguridad y usabilidad se refuercen** entre sí.
+
+Los principios de diseño seguro equilibran **protección, simplicidad y usabilidad**. Cuanto más sólida sea la base del diseño, más difícil será para un atacante explotar debilidades después.
+
 ## Ideas clave
 
 - **Diseño** = dividir el software en componentes y decidir cómo interactúan (arquitectura, no interfaz).
@@ -519,3 +582,5 @@ GRANT SELECT ON cotizaciones_publicas TO app_cliente;   -- nada de INSERT, UPDAT
 - No es "servidor bueno, cliente malo": la confianza depende del **entorno**. El código en el que confías debe correr en un entorno de confianza.
 - La **ofuscación o minificación no es seguridad**: todo lo ofuscado se puede desofuscar (viola el **diseño abierto**).
 - **Señales de alerta**: validación de seguridad en HTML, JS o apps móviles sin repetirla en el servidor, acceso directo a la BD y canales de red sin TLS ni SSH. Corregir un diseño que se puede saltar puede exigir **reescribir mucho**.
+- **Valores por defecto seguros**: nunca contraseñas vacías o por defecto. **Separación de privilegios**: todo login debe soportar **2FA**. **Simplicidad**: la parte de la que depende la seguridad, lo más pequeña posible.
+- **Diseño abierto**: el open source lo aplica, si de verdad se revisa. **Usabilidad**: lo difícil de usar es inseguro en la práctica; seguridad y usabilidad pueden reforzarse.
