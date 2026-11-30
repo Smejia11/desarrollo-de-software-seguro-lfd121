@@ -453,6 +453,38 @@ Esto conecta con el principio de **diseño abierto** de Saltzer y Schroeder: la 
 
 > **Ejecuta el software de confianza solo en entornos de confianza.** Así se mantiene seguro y confiable.
 
+### Señales de alerta de un diseño que se puede saltar
+
+Construir un sistema cuyas comprobaciones de seguridad se pueden saltar es un **error peligroso**: el sistema queda inseguro y además puede ser **muy difícil de corregir**, porque a veces hay que **reescribir grandes partes** del software.
+
+| Señal | Qué buscar | ¿Cuándo es aceptable? |
+| --- | --- | --- |
+| **Validación en HTML** | HTML u otro formato enviado al cliente que hace validación de entrada relevante para la seguridad | Solo si **todas** esas comprobaciones se repiten en un entorno de confianza |
+| **Código en el cliente** | JavaScript u otro código en el cliente que valida la entrada o hace operaciones de seguridad | Igual: solo si todo se repite en un entorno de confianza |
+| **Apps móviles** | Una app que hace validación de entrada relevante para la seguridad | Igual: hay que volver a comprobarlo en un entorno de confianza |
+| **Acceso directo a la BD** | Una base de datos accesible por red para que la use una app cliente (navegador, app móvil…) | Puede ser seguro si **cada operación permitida está autorizada** (por ejemplo, con SQL `GRANT`), pero suele ser mejor (o necesario) **mediar el acceso con un programa** (una API) |
+| **Canales de red** | Un canal de comunicación que un atacante puede **secuestrar** (*hijack*): el software cree hablar siempre con el mismo usuario o sistema | Si el canal usa **TLS bien implementado** (`https:`) o **SSH**, que resisten el secuestro; la mayoría de los demás canales no |
+
+Sobre el **acceso directo a la base de datos**: dificulta la validación de entrada y suele **violar el mínimo privilegio**, porque los usuarios casi nunca necesitan acceso completo. Si lo das, **limita los privilegios**, por ejemplo con acceso solo a una **vista de solo lectura** de una parte de la base de datos.
+
+```sql
+-- Si de verdad hace falta acceso directo: solo lectura y solo a una vista acotada
+CREATE VIEW cotizaciones_publicas AS
+  SELECT id, producto, prima, fecha FROM cotizaciones WHERE publicada = true;
+
+GRANT SELECT ON cotizaciones_publicas TO app_cliente;   -- nada de INSERT, UPDATE ni DELETE
+```
+
+#### Checklist para revisar un diseño
+
+- [ ] ¿Alguna validación de seguridad corre **solo** en el navegador o en la app móvil?
+- [ ] ¿Algún cliente habla **directo con la base de datos** en vez de pasar por una API?
+- [ ] Si hay acceso directo a la BD, ¿está limitado a lo mínimo (vistas, solo lectura, `GRANT`)?
+- [ ] ¿Todos los canales de red usan **TLS** (`https:`) o **SSH**?
+- [ ] ¿Cada petición pasa por autenticación, autorización y validación **en el servidor**?
+
+> Recuerda: cuando un sistema permite saltarse las comprobaciones de seguridad, corregirlo puede exigir un **rediseño importante**. Es mucho más barato hacerlo bien desde el principio.
+
 > Antipatrón típico: un frontend que se conecta **directamente** a la base de datos con credenciales incrustadas en el código del navegador. Cualquiera puede extraer esas credenciales y hacer lo que permitan. Toda petición debe pasar por una **API en el servidor**.
 
 ## Ideas clave
@@ -474,3 +506,4 @@ Esto conecta con el principio de **diseño abierto** de Saltzer y Schroeder: la 
 - Validar en el cliente (HTML, JavaScript, WASM, app móvil) es **comodidad**; la **seguridad** se valida en el entorno de confianza, y eso **no es duplicar**.
 - No es "servidor bueno, cliente malo": la confianza depende del **entorno**. El código en el que confías debe correr en un entorno de confianza.
 - La **ofuscación o minificación no es seguridad**: todo lo ofuscado se puede desofuscar (viola el **diseño abierto**).
+- **Señales de alerta**: validación de seguridad en HTML, JS o apps móviles sin repetirla en el servidor, acceso directo a la BD y canales de red sin TLS ni SSH. Corregir un diseño que se puede saltar puede exigir **reescribir mucho**.
