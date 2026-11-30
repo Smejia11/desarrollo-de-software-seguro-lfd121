@@ -45,6 +45,7 @@ El curso se organiza en tres partes:
 7. [Gestión de riesgos](07-gestion-de-riesgos/README.md) — qué es un riesgo, el riesgo cero no existe, pensar en riesgos desde el diseño
 8. [Defensa en amplitud](08-defensa-en-amplitud/README.md) — la seguridad en cada fase del ciclo de desarrollo
 9. [Seguridad en operaciones](09-seguridad-en-operaciones/README.md) — NIST Cybersecurity Framework: proteger, detectar, responder
+10. [Vulnerabilidades](10-vulnerabilidades/README.md) — qué son, puertas traseras y bombas lógicas
 
 ## Progreso
 
@@ -59,6 +60,7 @@ El curso se organiza en tres partes:
 | Gestión de riesgos | Completado |
 | Defensa en amplitud | Completado |
 | Seguridad en operaciones | Completado |
+| Vulnerabilidades | En curso |
 | Parte 1 — Requisitos, diseño y reutilización | Pendiente |
 | Parte 2 — Implementación | Pendiente |
 | Parte 3 — Verificación y temas especializados | Pendiente |
