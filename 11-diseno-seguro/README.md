@@ -440,6 +440,18 @@ El mensaje **no** es que el servidor siempre sea confiable y el cliente nunca. L
 - Las comprobaciones rápidas en sistemas no confiables están bien **para dar respuesta al usuario**; para la seguridad, todas se hacen (o se **rehacen**) en un sistema de total confianza.
 - El **lenguaje da igual**: en el servidor puedes validar con JavaScript (Node.js), WebAssembly o lo que sea; lo que importa es **dónde** se ejecuta.
 
+### ¿Y si de verdad necesito ejecutar código de confianza en un sistema no confiable?
+
+Se puede intentar, pero **suele salir mal** y es un **tema muy avanzado**. Algunas técnicas que se han probado:
+
+| Técnica | Qué promete | El problema |
+| --- | --- | --- |
+| **Cifrado homomórfico** | Ejecutar cálculos mientras los datos siguen cifrados | Solo es práctico en casos muy específicos: es **órdenes de magnitud más lento** y mucho más complejo |
+| **Intel SGX** (*Software Guard Extensions*) | Ejecutar código y guardar datos en un "enclave" protegido dentro del procesador | En la práctica, sus mecanismos se han **roto repetidas veces** ([ejemplo, Ars Technica, 2020](https://arstechnica.com/information-technology/2020/06/new-exploits-plunder-crypto-keys-and-more-from-intels-ultrasecure-sgx/)) |
+| **Sistemas anti-trampas** (*anti-cheat*) en juegos | Proteger un juego que corre en el portátil o el PC del jugador | Se **burlan de forma rutinaria**. Es mejor organizar eventos presenciales donde todos los equipos sean tuyos |
+
+> En general, es mejor optar por **soluciones simples** que no dependan de confiar en sistemas que controla el atacante.
+
 ### No uses la ofuscación como defensa
 
 Algunos desarrolladores intentan ejecutar código de confianza en sistemas no confiables **ofuscándolo**: usan herramientas que lo vuelven difícil de leer, como la **minificación** de JavaScript, con la esperanza de que nadie lo entienda. **No lo hagas.**
