@@ -269,7 +269,28 @@ El usuario debería **saber del todo** qué datos se envían a qué partes (incl
 2. **Entender** quién los recibe.
 3. **Decidir** si se comparten o no.
 
-Referencia: [Política de recopilación y uso de telemetría de la Linux Foundation](https://www.linuxfoundation.org/telemetry-data-policy/). Resume qué considerar antes de implementar telemetría y cómo la gestiona la fundación en sus proyectos open source.
+### Criterios de la política de la Linux Foundation
+
+La [política de telemetría de la Linux Foundation](https://www.linuxfoundation.org/legal/telemetry-data-policy) fija estas reglas para sus proyectos. Sirven como checklist para cualquier software que recopile telemetría:
+
+| Criterio | Qué exige |
+| --- | --- |
+| **Desactivada por defecto** | No se recopila nada por defecto; el usuario debe consentir **antes** de que empiece (opt-in). Los diseños opt-out se consideran problemáticos |
+| **Qué es telemetría** | Datos sobre cómo se usa o rinde el software. Las estadísticas agregadas externas (por ejemplo, el total de descargas) no cuentan |
+| **Revisión dato por dato** | Cada dato que se propone recopilar se revisa de forma individual |
+| **Anonimización total** | Nada que sea dato personal según las leyes aplicables, ni datos del usuario final, ni información sensible o confidencial |
+| **Transparencia** | Informar al usuario de todo: qué se recopila, cómo se usa y a quién se distribuye. Documentarlo en la documentación pública del proyecto |
+| **Datos compartidos** | Lo recopilado debe estar disponible para toda la comunidad del proyecto |
+| **Implementación segura** | El mecanismo debe evitar recopilaciones no intencionadas y no introducir vulnerabilidades, también para quien no acepta |
+| **Aprobación previa** | No se empieza a recopilar hasta tener aprobación legal y haber aplicado los cambios solicitados |
+
+**Checklist rápido antes de añadir telemetría:**
+
+- [ ] ¿Está desactivada por defecto y requiere consentimiento explícito?
+- [ ] ¿Revisé uno por uno los datos que se envían?
+- [ ] ¿Ningún dato es personal, del usuario final o confidencial?
+- [ ] ¿Está documentado públicamente qué se envía, a quién y para qué?
+- [ ] ¿Si el usuario no acepta, de verdad no sale nada?
 
 ## Qué significa para un desarrollador
 
