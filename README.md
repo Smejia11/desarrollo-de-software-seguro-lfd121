@@ -34,10 +34,15 @@ El curso se organiza en tres partes:
 - Contenido abierto del curso (OpenSSF): https://github.com/ossf/secure-sw-dev-fundamentals
 - OpenSSF: https://openssf.org
 
+## Notas
+
+1. [Conceptos básicos de seguridad](01-fundamentos-de-seguridad/README.md) — tríada CIA y AAA
+
 ## Progreso
 
 | Módulo | Estado |
 | --- | --- |
+| Conceptos básicos de seguridad | Completado |
 | Parte 1 — Requisitos, diseño y reutilización | Pendiente |
 | Parte 2 — Implementación | Pendiente |
 | Parte 3 — Verificación y temas especializados | Pendiente |
