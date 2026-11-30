@@ -46,7 +46,8 @@ El curso se organiza en tres partes:
 8. [Defensa en amplitud](08-defensa-en-amplitud/README.md) — la seguridad en cada fase del ciclo de desarrollo
 9. [Seguridad en operaciones](09-seguridad-en-operaciones/README.md) — NIST Cybersecurity Framework: proteger, detectar, responder
 10. [Vulnerabilidades](10-vulnerabilidades/README.md) — qué son, divulgación coordinada, CVE, CWE, OWASP Top 10 y CWE Top 25
-11. [Diseño seguro](11-diseno-seguro/README.md) — qué es el diseño, principios de diseño seguro, fronteras de confianza
+11. [Diseño seguro](11-diseno-seguro/README.md) — principios de Saltzer y Schroeder, mínimo privilegio, mediación completa, TOCTOU, hardening
+12. [Reutilizar software de forma segura](12-reutilizacion-de-software/README.md) — elegir, descargar, instalar y actualizar dependencias
 
 ## Progreso
 
@@ -62,7 +63,8 @@ El curso se organiza en tres partes:
 | Defensa en amplitud | Completado |
 | Seguridad en operaciones | Completado |
 | Vulnerabilidades | Completado |
-| Diseño seguro | En curso |
+| Diseño seguro | Completado |
+| Reutilizar software de forma segura | En curso |
 | Parte 1 — Requisitos, diseño y reutilización | Pendiente |
 | Parte 2 — Implementación | Pendiente |
 | Parte 3 — Verificación y temas especializados | Pendiente |
