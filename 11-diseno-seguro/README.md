@@ -651,6 +651,71 @@ Al diseñar sistemas que **controlan cómo se accede a los recursos compartidos*
 
 > 🗒️ **Nota del curso:** las condiciones de carrera están en el CWE Top 25 (n.º 33 en 2021 y n.º 29 en 2019): [**CWE-362**](https://cwe.mitre.org/data/definitions/362.html) (*Race Condition*). Los archivos temporales inseguros son [**CWE-377**](https://cwe.mitre.org/data/definitions/377.html) (*Insecure Temporary File*).
 
+## Otros principios de diseño seguro
+
+Además de evitar condiciones de carrera, estos principios reducen el impacto de los defectos, protegen los datos sensibles y aseguran que el sistema solo confíe en información verificada.
+
+### 1. Endurecer el sistema (*hardening*)
+
+Los defectos **van a existir**, pero no tienen por qué convertirse en vulnerabilidades. Diseña el sistema para que **un solo defecto no lleve a un compromiso total**.
+
+- Es una aplicación del **mínimo privilegio**, pero pensar en "que sea difícil de comprometer aunque haya defectos" ayuda a encontrar más medidas.
+- Ejemplos de mecanismos: **CSP** (*Content Security Policy*) en el navegador y **ASLR** (*Address Space Layout Randomization*) en el sistema operativo.
+- Regla: **activa los mecanismos de hardening siempre que puedas**, o asegúrate de que tus usuarios puedan activarlos.
+
+### 2. Mantener los secretos en secreto
+
+Si tu software maneja secretos (claves criptográficas, contraseñas…):
+
+| Regla | Por qué | Cómo |
+| --- | --- | --- |
+| **Nunca pongas secretos reales en el código fuente** | El código vive en el control de versiones y llega a más personas y sistemas de los que crees | Variables de entorno o un gestor de secretos (por ejemplo, **Azure Key Vault**) |
+| **Guarda las contraseñas de los usuarios con un algoritmo diseñado para eso** | Los algoritmos de **hash con sal por usuario e iterado** (*iterated per-user salted hash*) impiden averiguar muchas contraseñas aunque roben los datos | **argon2id**, **bcrypt** o **PBKDF2** (nunca MD5 ni SHA-256 a secas) |
+| **Usa `https://`, no `http://`** | Cifra la conexión y evita fugas de datos | TLS en todos los servicios |
+| **No pases secretos como parámetros de línea de comandos** | Otros procesos del sistema suelen poder verlos (por ejemplo, con `ps`) | Variables de entorno o archivos con permisos restringidos |
+
+```js
+// ❌ Secreto en el código: queda en el historial de Git para siempre
+const connectionString = 'mongodb://admin:SuperSecreta123@prod-db:27017';
+
+// ✅ Secreto fuera del código
+const connectionString = process.env.MONGO_URI;   // inyectado desde Key Vault o los secretos de Kubernetes
+
+// ✅ Contraseña de usuario con un algoritmo diseñado para contraseñas
+const argon2 = require('argon2');
+const hash = await argon2.hash(password, { type: argon2.argon2id });
+const ok = await argon2.verify(hash, intento);
+```
+
+### 3. Confiar solo en canales confiables
+
+Solo confía en información (entradas o resultados) que llegue por **canales fiables y verificados**.
+
+- Usa `https://` al contactar un servidor: así puedes **comprobar que tiene un certificado válido** para ese sitio.
+- En general, `https` impide que un atacante **espíe o modifique** lo que se intercambia.
+
+### 4. Separar los datos del control
+
+Separa los **datos pasivos** de los **programas que se ejecutan**. Así, si un atacante cuela información "extra" en los datos, **no logrará que se ejecute** un programa malicioso. Refuerza el mínimo privilegio: los datos **no pueden ejecutarse** como programa.
+
+**Ejemplo: CSP** (*Content Security Policy*). Le dice al navegador que el HTML que envías es **solo datos**: no se permiten scripts ni estilos **en línea** (los estilos también pueden actuar como programas), y solo se cargan desde **fuentes de confianza** que tú defines. Si el atacante logra alterar el HTML, **no podrá ejecutar sus propios scripts**.
+
+```js
+// Express + helmet: CSP que solo permite scripts y estilos del propio dominio
+const helmet = require('helmet');
+app.use(helmet.contentSecurityPolicy({
+  directives: {
+    defaultSrc: ["'self'"],
+    scriptSrc: ["'self'"],     // sin 'unsafe-inline': los <script> en línea no se ejecutan
+    styleSrc: ["'self'"],
+  },
+}));
+```
+
+> Juntos, estos principios hacen el sistema más resistente y reducen la probabilidad de que **un solo fallo, mala configuración o error** se convierta en una vulnerabilidad grave.
+
+> 🗒️ **Nota del curso:** el diseño inseguro es un error tan común en aplicaciones web que fue el **n.º 4 del OWASP Top 10 de 2021** (*Insecure Design*). En el **OWASP Top 10:2025** sigue presente como **A06:2025 Insecure Design**.
+
 ## Ideas clave
 
 - **Diseño** = dividir el software en componentes y decidir cómo interactúan (arquitectura, no interfaz).
@@ -674,3 +739,5 @@ Al diseñar sistemas que **controlan cómo se accede a los recursos compartidos*
 - **Valores por defecto seguros**: nunca contraseñas vacías o por defecto. **Separación de privilegios**: todo login debe soportar **2FA**. **Simplicidad**: la parte de la que depende la seguridad, lo más pequeña posible.
 - **Diseño abierto**: el open source lo aplica, si de verdad se revisa. **Usabilidad**: lo difícil de usar es inseguro en la práctica; seguridad y usabilidad pueden reforzarse.
 - **Condición de carrera / TOCTOU**: el estado cambia entre comprobar y usar. Solución: operaciones **atómicas** que comprueban y actúan a la vez (`open()` directo, creación exclusiva, `findOneAndUpdate` con condición, rutinas seguras de temporales). **CWE-362** y **CWE-377**.
+- **Hardening**: que un defecto no lleve a un compromiso total (CSP, ASLR). **Secretos**: nunca en el código; contraseñas con argon2id, bcrypt o PBKDF2; `https`; nada de secretos en la línea de comandos.
+- **Canales confiables** (`https` con certificado válido) y **separar datos de control** (CSP: el HTML es solo datos, sin scripts en línea).
