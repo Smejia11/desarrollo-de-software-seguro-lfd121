@@ -269,6 +269,48 @@ Aplicar bien el mínimo privilegio exige atención en **cada capa**: permisos de
 
 > 🗒️ **Nota del curso:** los permisos incorrectos son una causa tan común de vulnerabilidades que están en el CWE Top 25 (n.º 22 en 2021 y n.º 15 en 2019): **CWE-732** (*Incorrect Permission Assignment for Critical Resource*). Es todavía peor si los permisos **por defecto** son inseguros: **CWE-276** (*Incorrect Default Permissions*).
 
+## Mediación completa (no evitable)
+
+Cada vez que un programa recibe una petición, al menos de una fuente en la que no confía del todo (es decir, de **fuera de la frontera de confianza**), **debe comprobarla**.
+
+Las comprobaciones de seguridad incluyen verificar que la petición está **autorizada** y que la **entrada es válida** antes de actuar. También se llama **no evitable** (*non-bypassability*), porque el atacante **no debe poder saltarse** esas comprobaciones.
+
+### El error común
+
+Ejecutar las comprobaciones de seguridad **en un sistema que el atacante puede controlar**. Si el atacante controla ese sistema, se salta todas sus comprobaciones sin esfuerzo.
+
+```mermaid
+flowchart LR
+    subgraph MAL["❌ Comprobación en el cliente"]
+        direction LR
+        A1[Atacante] -->|desactiva el JS<br/>o usa curl o Postman| V1[Validación<br/>en el navegador]
+        V1 -.->|se la salta| S1[Servidor<br/>acepta sin comprobar]
+    end
+```
+
+```mermaid
+flowchart LR
+    subgraph BIEN["✅ Comprobación en el servidor"]
+        direction LR
+        A2[Cualquier cliente<br/>navegador, curl, Postman] --> FC[Frontera de confianza]
+        FC --> M{Servidor comprueba:<br/>¿autorizado?<br/>¿entrada válida?}
+        M -->|Sí| OK[Procesa la petición]
+        M -->|No| NO[Rechaza]
+    end
+```
+
+> La mediación completa significa que **un componente de confianza verifica cada petición**, sin atajos ni excepciones.
+
+```js
+// ✅ La autorización se aplica a TODAS las rutas por defecto (no se puede olvidar en una)
+const router = express.Router();
+router.use(authenticate);   // ¿quién eres?
+router.use(authorize);      // ¿puedes hacer esto?
+
+router.get('/cotizaciones/:id', getCotizacion);
+router.post('/cotizaciones', validate(cotizacionSchema), crearCotizacion);  // ¿la entrada es válida?
+```
+
 ## Ideas clave
 
 - **Diseño** = dividir el software en componentes y decidir cómo interactúan (arquitectura, no interfaz).
@@ -284,3 +326,4 @@ Aplicar bien el mínimo privilegio exige atención en **cada capa**: permisos de
 - Permisos incorrectos = **CWE-732**; permisos por defecto inseguros = **CWE-276**.
 - Web: nada sensible dentro del **DOCROOT**. Configuración: mejor **directorios `.d`** con permisos estrictos para los secretos. APIs: **sin escrituras innecesarias** y solo el **dueño** modifica sus datos.
 - Suelta los privilegios **en todos los caminos**, incluido el de error (`finally`). Mala gestión de privilegios = **CWE-269**.
+- **Mediación completa**: cada petición de fuera de la frontera de confianza se comprueba (autorización y entrada válida) **en un componente de confianza**, sin atajos ni excepciones. Nunca confíes en comprobaciones hechas en un sistema que controla el atacante.
