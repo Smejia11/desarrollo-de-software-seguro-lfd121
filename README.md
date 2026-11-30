@@ -41,6 +41,7 @@ El curso se organiza en tres partes:
 3. [Objetivos comunes de seguridad](03-objetivos-de-seguridad/README.md) — de los objetivos a los requisitos, no repudio
 4. [Cómo identificar requisitos de seguridad](04-identificar-requisitos/README.md) — sujeto/objeto, casos de abuso y mal uso, modelo de atacante, Common Criteria
 5. [Confianza y seguridad](05-confianza/README.md) — confiable vs confianza, usuario no confiable
+6. [Privacidad](06-privacidad/README.md) — qué es, relación con la seguridad, por qué importa
 
 ## Progreso
 
@@ -51,6 +52,7 @@ El curso se organiza en tres partes:
 | Objetivos comunes de seguridad | Completado |
 | Cómo identificar requisitos de seguridad | Completado |
 | Confianza y seguridad | Completado |
+| Privacidad | Completado |
 | Parte 1 — Requisitos, diseño y reutilización | Pendiente |
 | Parte 2 — Implementación | Pendiente |
 | Parte 3 — Verificación y temas especializados | Pendiente |

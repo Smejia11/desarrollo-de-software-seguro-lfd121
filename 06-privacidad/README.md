@@ -1,0 +1,64 @@
+# 06 · Privacidad
+
+La seguridad y la privacidad están relacionadas, pero **no son lo mismo**. Esta nota cubre qué es la privacidad, cómo se relaciona con la seguridad y por qué importa.
+
+## ¿Qué es la privacidad?
+
+La **IAPP** (International Association of Privacy Professionals, organización sin ánimo de lucro) la define como el derecho a que te dejen en paz, a estar libre de interferencias o intrusiones.
+
+- **Privacidad de la información:** el derecho a tener cierto control sobre **cómo se recopila y usa** tu información personal. Cada cultura tiene una visión distinta de qué derechos implica y cómo regularla.
+- **Privacidad de datos:** se centra en el **uso y la gobernanza** de los datos personales, por ejemplo con políticas que aseguren que se recopilan, comparten y usan de forma apropiada.
+- **Dato personal:** cualquier información que **identifica** a una persona o que **se puede vincular** a ella.
+
+En pocas palabras: **la privacidad consiste en proteger los datos personales de las personas contra el abuso**.
+
+## Privacidad vs seguridad
+
+| | Seguridad | Privacidad |
+| --- | --- | --- |
+| **Pregunta** | ¿Está protegido el sistema contra accesos y cambios no autorizados? | ¿Se usan los datos personales de forma apropiada? |
+| **Protege** | Todo tipo de información y sistemas | Datos de **personas** |
+| **Ejemplo de fallo** | Un atacante roba la base de datos | La empresa vende los datos de sus clientes sin consentimiento |
+
+Se puede tener **seguridad sin privacidad**: un sistema muy bien protegido que igual usa los datos personales para fines que el usuario no aceptó. En cambio, **sin seguridad no hay privacidad**, porque si roban los datos, ya no hay control sobre ellos.
+
+## ¿Por qué importa?
+
+Algunos sostienen que la privacidad ya no es posible o relevante, pero muchos no están de acuerdo, y en todo el mundo se han creado leyes para protegerla (en Colombia, la **Ley 1581 de 2012**).
+
+El curso usa como referencia la charla TED de Glenn Greenwald, [*Why privacy matters*](https://www.ted.com/talks/glenn_greenwald_why_privacy_matters) (2014). Sus ideas principales, en resumen:
+
+| Idea | Resumen |
+| --- | --- |
+| **Privacidad y autorrespeto** | Decir "si no quieres que lo sepan, no lo hagas" equivale a aceptar volverse alguien inofensivo y sin interés para no tener nada que temer |
+| **Privacidad en la vida diaria** | Muchos de quienes dicen eso, en la práctica, sí toman medidas para proteger su propia privacidad |
+| **Conducta bajo vigilancia** | Muchos estudios muestran que, cuando una persona sabe que la pueden observar, se vuelve mucho más conformista y obediente |
+| **Impacto psicológico y social** | La vigilancia masiva funciona como una "prisión mental": impone las normas sociales de forma más sutil y más eficaz que la fuerza |
+| **Libertad y tiranía** | Una sociedad vigilada todo el tiempo fomenta la conformidad y la sumisión, y por eso todo régimen autoritario la desea |
+| **El costo para la libertad** | La vigilancia constante debilita la esencia de la libertad humana |
+| **El costo del monitoreo constante** | Elimina opciones de comportamiento sin que la persona se dé cuenta de que ocurrió |
+
+**Conclusión del curso:** la privacidad permite la **autonomía**, la **creatividad** y el **disenso**, elementos esenciales de la libertad personal y de las sociedades democráticas. Cuando se erosiona, las personas cambian su conducta, limitan sus opciones y pierden control sobre su vida.
+
+## Qué significa para un desarrollador
+
+Proteger la privacidad empieza con **intención**:
+
+- **Recopila solo lo necesario** (minimización de datos): si no lo necesitas, no lo pidas ni lo guardes.
+- **Define cómo se maneja** cada dato personal: quién lo ve, cuánto tiempo se guarda y cuándo se borra.
+- **Conoce la ley**: las regulaciones (Ley 1581, GDPR, etc.) marcan los límites y también son **requisitos** (ver [nota 02](../02-requisitos-de-seguridad/README.md)).
+
+```js
+// ❌ Devuelve el documento completo, con datos personales que el cliente no necesita
+res.json(user);
+
+// ✅ Devuelve solo lo necesario
+res.json({ id: user.id, name: user.name });
+```
+
+## Ideas clave
+
+- **Privacidad = proteger los datos personales contra el abuso.**
+- Seguridad y privacidad están **relacionadas pero son distintas**: la seguridad es necesaria, pero no suficiente.
+- La privacidad sostiene la **autonomía y la libertad**.
+- Como desarrollador: **recopila lo mínimo, define su manejo y cumple la ley**.
