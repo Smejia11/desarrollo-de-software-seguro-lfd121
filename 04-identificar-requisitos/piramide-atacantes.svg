@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <rect width="760" height="330" fill="#ffffff"/>
+  <!-- Nivel 3 -->
+  <polygon points="190,15 250,15 290,105 150,105" fill="#00838f"/>
+  <rect x="300" y="15" width="440" height="90" fill="#e0f7fa"/>
+  <text x="520" y="52" text-anchor="middle" font-size="19" font-weight="700" fill="#102a43">Estado-nación</text>
+  <text x="520" y="80" text-anchor="middle" font-size="15" fill="#334e68">avanzado · muchos recursos</text>
+  <!-- Nivel 2 -->
+  <polygon points="145,115 295,115 340,205 100,205" fill="#0288d1"/>
+  <rect x="350" y="115" width="390" height="90" fill="#e1f5fe"/>
+  <text x="545" y="152" text-anchor="middle" font-size="19" font-weight="700" fill="#102a43">Grupos organizados</text>
+  <text x="545" y="180" text-anchor="middle" font-size="15" fill="#334e68">ataques dirigidos · habilidosos</text>
+  <!-- Nivel 1 -->
+  <polygon points="95,215 345,215 390,315 50,315" fill="#1565c0"/>
+  <rect x="400" y="215" width="340" height="100" fill="#e3f2fd"/>
+  <text x="570" y="256" text-anchor="middle" font-size="19" font-weight="700" fill="#102a43">Atacantes típicos</text>
+  <text x="570" y="284" text-anchor="middle" font-size="15" fill="#334e68">oportunistas · recursos limitados</text>
+  <!-- Etiquetas de nivel -->
+  <text x="220" y="75" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">3</text>
+  <text x="220" y="168" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">2</text>
+  <text x="220" y="272" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">1</text>
+</svg>

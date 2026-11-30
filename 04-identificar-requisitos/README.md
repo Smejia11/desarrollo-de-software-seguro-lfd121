@@ -34,11 +34,15 @@ Pensar en el abuso **desde el inicio** previene vulnerabilidades antes de que ex
 
 Una decisión clave al definir requisitos es **qué tipo de atacante** debe resistir el sistema.
 
+![Pirámide de atacantes: típicos, grupos organizados y estado-nación](piramide-atacantes.svg)
+
 | Nivel | Atacante | Características |
 | --- | --- | --- |
-| 3 (cima) | **Estado-nación** | Muy avanzado, con muchos recursos y ataques dirigidos. Defenderse es extremadamente difícil |
-| 2 | **Grupos organizados** | Habilidosos, con ataques dirigidos |
-| 1 (base) | **Atacante típico** | Recursos limitados, ataques poco dirigidos u oportunistas |
+| 3 (cima) | **Estado-nación** | Avanzado y con muchos recursos. Defenderse es extremadamente difícil |
+| 2 | **Grupos organizados** | Ataques dirigidos y habilidosos |
+| 1 (base) | **Atacantes típicos** | Oportunistas, con recursos limitados |
+
+Cuanto más se sube en la pirámide, **más sofisticado** es el atacante y **menos numeroso**: la base es la más grande porque es el tipo de atacante más común.
 
 El curso asume el nivel de un **sitio comercial típico**: atacantes con pocos recursos y ataques poco dirigidos. La mayoría de los sistemas se defienden de los niveles 1 y 2. Si necesitas resistir atacantes con más recursos, hará falta bastante más, pero este material es un buen punto de partida.
 
