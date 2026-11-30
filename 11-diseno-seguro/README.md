@@ -301,6 +301,16 @@ flowchart LR
 
 > La mediación completa significa que **un componente de confianza verifica cada petición**, sin atajos ni excepciones.
 
+```js
+// ✅ La autorización se aplica a TODAS las rutas por defecto (no se puede olvidar en una)
+const router = express.Router();
+router.use(authenticate);   // ¿quién eres?
+router.use(authorize);      // ¿puedes hacer esto?
+
+router.get('/cotizaciones/:id', getCotizacion);
+router.post('/cotizaciones', validate(cotizacionSchema), crearCotizacion);  // ¿la entrada es válida?
+```
+
 ### Ejemplo de diseño inseguro: `maxlength` en el HTML
 
 Una aplicación web envía al cliente un HTML que limita la longitud de un campo a 100 caracteres:
@@ -332,15 +342,53 @@ app.post('/perfil', (req, res) => {
 
 > La validación en el cliente es útil por **comodidad**, pero las comprobaciones de seguridad **siempre** deben hacerse en el **servidor**.
 
-```js
-// ✅ La autorización se aplica a TODAS las rutas por defecto (no se puede olvidar en una)
-const router = express.Router();
-router.use(authenticate);   // ¿quién eres?
-router.use(authorize);      // ¿puedes hacer esto?
+### Ejemplo de diseño inseguro: seguridad en JavaScript/WASM y acceso directo a la BD
 
-router.get('/cotizaciones/:id', getCotizacion);
-router.post('/cotizaciones', validate(cotizacionSchema), crearCotizacion);  // ¿la entrada es válida?
+Otro diseño inseguro muy común: enviar al navegador código (**JavaScript** o **WebAssembly**) que hace las **comprobaciones de seguridad** antes de mandar los datos al servidor.
+
+- El **atacante controla el navegador**; el servidor lo controlas tú.
+- Por eso **no puedes confiar en nada** de lo que haga el navegador: cualquier comprobación que corra en el cliente se salta trivialmente.
+
+Un problema relacionado es dar **acceso directo a la base de datos** a usuarios no confiables:
+
+- Normalmente no necesitan acceso completo, así que tienen muchos más privilegios de los necesarios: **viola el mínimo privilegio**.
+- Además, facilita que el atacante **se salte por completo** las comprobaciones de seguridad.
+
+```mermaid
+flowchart TB
+    AT[Atacante con sesión válida]
+    subgraph NAV1["Se ejecuta en el navegador · lo controla el atacante"]
+        APPJS[JavaScript propio de la app<br/>con validaciones de entrada<br/>relevantes para la seguridad]
+        FW[Framework o librería JS<br/>React, Angular, Vue, jQuery...]
+    end
+    subgraph SRV1["Se ejecuta en el servidor de confianza"]
+        FILES[Archivos JS que el<br/>navegador descarga]
+        BD1[(BD con API que da acceso<br/>directo a TODOS los datos<br/>a cualquier usuario con sesión)]
+        LOGIN[Mecanismo de login]
+    end
+    FILES -.->|se descargan| APPJS
+    FILES -.->|se descargan| FW
+    FW <-->|consulta los datos| BD1
+    BD1 <--> LOGIN
+    AT ==>|se salta el JS y llama<br/>directo a la API de la BD| BD1
 ```
+
+```mermaid
+flowchart LR
+    subgraph SEGURO["✅ Diseño seguro"]
+        direction LR
+        subgraph NAV2["Navegador · no confiable"]
+            JS2[JavaScript:<br/>solo comodidad<br/>avisos rápidos]
+        end
+        subgraph SRV["Servidor · dentro de la frontera de confianza"]
+            API[API:<br/>autenticación, autorización<br/>y validación de entrada]
+        end
+        JS2 --> API
+        API -->|usuario de BD<br/>con mínimo privilegio| BD2[(Base de datos<br/>no accesible desde Internet)]
+    end
+```
+
+> Antipatrón típico: un frontend que se conecta **directamente** a la base de datos con credenciales incrustadas en el código del navegador. Cualquiera puede extraer esas credenciales y hacer lo que permitan. Toda petición debe pasar por una **API en el servidor**.
 
 ## Ideas clave
 
