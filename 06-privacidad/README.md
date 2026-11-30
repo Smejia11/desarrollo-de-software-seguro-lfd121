@@ -196,6 +196,63 @@ El principio 6 conecta directamente con la tríada CIA de la [nota 01](../01-fun
 | Integridad y confidencialidad | HTTPS, cifrado en reposo y control de acceso |
 | Responsabilidad proactiva | Logs de auditoría y documentación de qué datos se tratan y por qué |
 
+#### Derechos de las personas (solicitudes GDPR)
+
+Seis artículos del GDPR dan derechos concretos a las personas. Pueden contactar al responsable y pedirle que actúe (**solicitudes GDPR**). Como son **exigibles por ley**, el software y los procesos de la organización **deben diseñarse para poder cumplirlos**.
+
+| Derecho | Artículo | Qué puede pedir la persona | Qué necesita el sistema |
+| --- | --- | --- | --- |
+| **Acceso** | 15 | Saber si se tratan sus datos y recibir una copia e información sobre el tratamiento | Poder encontrar y exportar todos los datos de una persona |
+| **Rectificación** | 16 | Corregir o actualizar datos inexactos | Edición de datos (por el usuario o por soporte) |
+| **Supresión** ("derecho al olvido") | 17 | En ciertos casos, que se borren sus datos | Borrado real en BD, backups, logs y servicios de terceros |
+| **Limitación del tratamiento** | 18 | En ciertos casos, limitar cómo se usan sus datos (se pueden seguir guardando salvo que también pida borrarlos) | Una marca que excluya esos datos de ciertos procesos |
+| **Portabilidad** | 20 | Exportar o transferir sus datos en un formato estructurado, de uso común y legible por máquina | Exportación a JSON o CSV |
+| **Oposición** | 21 | Oponerse al tratamiento, sobre todo para marketing directo o elaboración de perfiles | Preferencias de opt-out que se respeten en todos los procesos |
+
+#### Bases legales del tratamiento
+
+Para tratar datos personales bajo el GDPR hace falta **al menos una base legal**. Entre ellas:
+
+| Base legal | Cuándo aplica |
+| --- | --- |
+| **Obligación legal** | El tratamiento es necesario para cumplir una ley |
+| **Ejecución de un contrato** | Es necesario para cumplir un contrato **con la propia persona** (normalmente no aplica a un contrato con un tercero, como su empleador) |
+| **Interés legítimo** | Es coherente con intereses legítimos del negocio, **salvo que prevalezcan los derechos** de la persona |
+| **Consentimiento** | La persona da su consentimiento |
+
+#### Consentimiento válido
+
+Es una de las bases más comunes, pero solo vale si cumple tres condiciones:
+
+1. **Específico e informado:** la persona sabe qué datos se recopilan y para qué se usarán.
+2. **Acción afirmativa clara:** por ejemplo, marcar una casilla que **no** viene marcada por defecto.
+3. **Revocable libremente** en cualquier momento.
+
+Aun con consentimiento, conviene identificar **otra base legal**, sobre todo si los datos se van a conservar: si la persona lo revoca, el tratamiento se queda sin base.
+
+```html
+<!-- ❌ Consentimiento inválido: casilla marcada por defecto -->
+<input type="checkbox" name="marketing" checked> Acepto recibir publicidad
+
+<!-- ✅ Consentimiento válido: casilla vacía, finalidad explicada -->
+<input type="checkbox" name="marketing">
+Acepto recibir ofertas de seguros por correo. Puedo retirar este permiso cuando quiera desde mi perfil.
+```
+
+#### Elaboración de perfiles (*profiling*)
+
+Es **cualquier tratamiento automatizado** de datos personales para **evaluar aspectos de una persona** (por ejemplo, calcular su nivel de riesgo para tarificar un seguro).
+
+- Normalmente requiere **consentimiento explícito**, que se puede retirar en cualquier momento.
+- Por eso suele exigir **revisión adicional y salvaguardas** extra para proteger esos datos.
+
+#### Recursos
+
+- [Texto oficial del GDPR (EUR-Lex)](https://eur-lex.europa.eu/eli/reg/2016/679/oj)
+- [Guía del GDPR — ICO (Reino Unido)](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/)
+- [Uso responsable de blockchain con datos personales — CNIL (Francia)](https://www.cnil.fr/sites/default/files/atoms/files/blockchain_en.pdf)
+- California Online Privacy Protection Act, capítulo 22, *Internet Privacy Requirements* (secciones 22575–22579)
+
 ## Qué significa para un desarrollador
 
 Proteger la privacidad empieza con **intención**:
