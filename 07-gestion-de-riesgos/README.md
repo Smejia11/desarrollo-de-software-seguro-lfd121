@@ -137,6 +137,30 @@ Revisar **cómo cambian los riesgos con el tiempo**. El objetivo es **"quemar"**
 
 > La gestión de riesgos no es complicada: es básicamente **sentido común**. Pero es fácil pasar por alto problemas potenciales mientras se resuelven los actuales. Pensar un poco de antemano elimina problemas antes de que existan.
 
+## La seguridad es un proceso
+
+En su ensayo [*The Process of Security*](https://www.schneier.com/essays/archives/2000/04/the_process_of_secur.html) (2000), Bruce Schneier resume la idea con una frase famosa: *"security is a process not a product"* (la seguridad es un proceso, no un producto).
+
+Su argumento, en resumen:
+
+- La **seguridad perfecta no existe**.
+- Eso **no es necesariamente un problema**: la seguridad no tiene que ser perfecta, pero los riesgos **tienen que ser manejables**.
+
+### Por qué tiene que adaptarse
+
+El entorno del software **cambia constantemente**:
+
+| Qué cambia | Ejemplo |
+| --- | --- |
+| La forma en que se usa el software | Una API interna empieza a exponerse a Internet |
+| Se descubren vulnerabilidades nuevas | Sale un CVE en una librería que usas |
+| Se actualizan plataformas, librerías y dependencias | Una versión de Node.js llega al final de su soporte |
+| Cambian las leyes, las políticas y los objetivos del negocio | Entra en vigor una nueva regulación de datos |
+
+Un software que era seguro hace uno o cinco años **puede no serlo hoy**.
+
+> La seguridad no es *"fire and forget"* (lanzar y olvidarse): hay que **considerarla de forma continua**.
+
 ## Ideas clave
 
 - **Riesgo = problema potencial**; cuando ocurre, ya es un problema.
@@ -147,3 +171,4 @@ Revisar **cómo cambian los riesgos con el tiempo**. El objetivo es **"quemar"**
 - Proceso: **planificar → identificar → analizar → tratar → monitorear**.
 - Criticidad = **probabilidad × severidad**.
 - Tratamiento: **aceptar, evitar, transferir o controlar**. En seguridad, lo más práctico suele ser **controlar**.
+- **La seguridad es un proceso, no un producto**: no tiene que ser perfecta, pero los riesgos deben ser manejables y revisarse de forma continua.
