@@ -42,6 +42,7 @@ El curso se organiza en tres partes:
 4. [Cómo identificar requisitos de seguridad](04-identificar-requisitos/README.md) — sujeto/objeto, casos de abuso y mal uso, modelo de atacante, Common Criteria
 5. [Confianza y seguridad](05-confianza/README.md) — confiable vs confianza, usuario no confiable
 6. [Privacidad](06-privacidad/README.md) — qué es, relación con la seguridad, por qué importa
+7. [Gestión de riesgos](07-gestion-de-riesgos/README.md) — qué es un riesgo, el riesgo cero no existe, pensar en riesgos desde el diseño
 
 ## Progreso
 
@@ -53,6 +54,7 @@ El curso se organiza en tres partes:
 | Cómo identificar requisitos de seguridad | Completado |
 | Confianza y seguridad | Completado |
 | Privacidad | Completado |
+| Gestión de riesgos | Completado |
 | Parte 1 — Requisitos, diseño y reutilización | Pendiente |
 | Parte 2 — Implementación | Pendiente |
 | Parte 3 — Verificación y temas especializados | Pendiente |
