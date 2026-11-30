@@ -562,6 +562,95 @@ La interfaz debe ser **fácil de usar**, para que la gente aplique los mecanismo
 
 Los principios de diseño seguro equilibran **protección, simplicidad y usabilidad**. Cuanto más sólida sea la base del diseño, más difícil será para un atacante explotar debilidades después.
 
+## Evitar condiciones de carrera
+
+Muchos principios de diseño salen de lecciones de sistemas anteriores. Uno de los más importantes es **evitar las condiciones de carrera**.
+
+Una **condición de carrera** (*race condition*) ocurre cuando el funcionamiento correcto de un sistema **depende del orden de los eventos**, pero **no hay control** sobre ese orden. Suele involucrar procesos o hilos que acceden a un **recurso compartido** sin un control adecuado. Sin ningún control es un defecto, y puede ser una vulnerabilidad.
+
+### TOCTOU: del momento de comprobar al momento de usar
+
+Muchos programas, para ser seguros, hacen dos cosas:
+
+1. **Comprobar** si una petición está autorizada.
+2. Si lo está, **actuar** sobre ella.
+
+Si un atacante puede **cambiar la situación entre el paso 1 y el paso 2**, el programa comprueba bien que algo está autorizado, pero termina haciendo **otra cosa que no lo estaba**. Este error es tan común que tiene nombre: **TOCTOU** (*time of check – time of use*).
+
+```mermaid
+sequenceDiagram
+    participant P as Programa
+    participant R as Recurso compartido
+    participant A as Atacante
+    P->>R: 1. Comprueba: ¿está autorizado?
+    R-->>P: Sí
+    Note over P,A: Ventana de tiempo vulnerable
+    A->>R: Cambia el recurso
+    P->>R: 2. Actúa sobre algo que ya no es lo comprobado
+```
+
+### Cómo evitarlo
+
+En muchos casos, la solución es usar **APIs que comprueban y actúan a la vez** (de forma **atómica**), para que el atacante no pueda cambiar nada entre la comprobación y el uso.
+
+| Técnica | En vez de… | Haz… |
+| --- | --- | --- |
+| **Crear con privilegios mínimos** | Crear un archivo (u otro recurso) y **después** reducir sus permisos | Crearlo **ya** con permisos mínimos y ampliarlos solo si hace falta: no queda ventana con permisos de más |
+| **No separar `access()` y `open()`** | Llamar a `access()` para ver si se puede abrir y luego a `open()` | Llamar **directamente a `open()`**, que ya comprueba los permisos |
+| **Creación exclusiva** | Crear un archivo sin exigir que sea nuevo | Pedir creación **exclusiva**: `O_EXCL` en C, la letra `x` en `fopen()` o el flag equivalente en otros lenguajes |
+| **Archivos temporales seguros** | Crear temporales con nombres predecibles en directorios compartidos | Usar las rutinas seguras del lenguaje: `tempfile` en Python, `mktemp` en shell, `fs.mkdtemp` en Node.js |
+
+#### El problema de los archivos temporales
+
+Un error común en sistemas tipo Unix es **crear archivos temporales de forma insegura**. Suelen crearse en directorios donde un atacante puede influir en los nombres y en la creación de otros archivos:
+
+- Si el atacante crea el archivo **primero** y la aplicación "crea" un archivo sin exigir que sea exclusivo, la aplicación **reutiliza el archivo del atacante**.
+- Usar solo la opción exclusiva **no basta**: todavía permite una **denegación de servicio** (el atacante ocupa el nombre y la app falla).
+- Lo más seguro es un bucle que genera un nombre **aleatorio** en el directorio previsto y lo intenta crear **de forma exclusiva y con privilegios mínimos**. Eso es lo que hacen las rutinas seguras de cada lenguaje.
+
+### Ejemplos en Node.js
+
+```js
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const os = require('node:os');
+
+// ❌ TOCTOU: entre access() y writeFile() el archivo puede cambiar (o aparecer)
+await fs.access(ruta).catch(() => {});      // comprobar
+await fs.writeFile(ruta, datos);            // usar
+
+// ✅ Creación exclusiva: falla si el archivo ya existe (flag 'wx'), con permisos mínimos
+await fs.writeFile(ruta, datos, { flag: 'wx', mode: 0o600 });
+
+// ✅ Directorio temporal con nombre aleatorio, creado de forma segura
+const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cotizador-'));
+```
+
+### El mismo problema en la base de datos
+
+TOCTOU no es solo cosa de archivos. Es muy común en APIs: **leer, comprobar y después escribir** en pasos separados.
+
+```js
+// ❌ TOCTOU: dos peticiones simultáneas pueden pasar la comprobación con el mismo saldo
+const cuenta = await Cuenta.findById(id);
+if (cuenta.saldo >= monto) {                   // comprobar
+  cuenta.saldo -= monto;                       // usar
+  await cuenta.save();
+}
+
+// ✅ Atómico: la condición y la actualización ocurren en una sola operación
+const resultado = await Cuenta.findOneAndUpdate(
+  { _id: id, saldo: { $gte: monto } },         // comprobar...
+  { $inc: { saldo: -monto } },                 // ...y usar, a la vez
+  { new: true }
+);
+if (!resultado) throw new Error('Saldo insuficiente');
+```
+
+Al diseñar sistemas que **controlan cómo se accede a los recursos compartidos**, se reduce la probabilidad de condiciones de carrera y de las vulnerabilidades graves que causan.
+
+> 🗒️ **Nota del curso:** las condiciones de carrera están en el CWE Top 25 (n.º 33 en 2021 y n.º 29 en 2019): [**CWE-362**](https://cwe.mitre.org/data/definitions/362.html) (*Race Condition*). Los archivos temporales inseguros son [**CWE-377**](https://cwe.mitre.org/data/definitions/377.html) (*Insecure Temporary File*).
+
 ## Ideas clave
 
 - **Diseño** = dividir el software en componentes y decidir cómo interactúan (arquitectura, no interfaz).
@@ -584,3 +673,4 @@ Los principios de diseño seguro equilibran **protección, simplicidad y usabili
 - **Señales de alerta**: validación de seguridad en HTML, JS o apps móviles sin repetirla en el servidor, acceso directo a la BD y canales de red sin TLS ni SSH. Corregir un diseño que se puede saltar puede exigir **reescribir mucho**.
 - **Valores por defecto seguros**: nunca contraseñas vacías o por defecto. **Separación de privilegios**: todo login debe soportar **2FA**. **Simplicidad**: la parte de la que depende la seguridad, lo más pequeña posible.
 - **Diseño abierto**: el open source lo aplica, si de verdad se revisa. **Usabilidad**: lo difícil de usar es inseguro en la práctica; seguridad y usabilidad pueden reforzarse.
+- **Condición de carrera / TOCTOU**: el estado cambia entre comprobar y usar. Solución: operaciones **atómicas** que comprueban y actúan a la vez (`open()` directo, creación exclusiva, `findOneAndUpdate` con condición, rutinas seguras de temporales). **CWE-362** y **CWE-377**.
