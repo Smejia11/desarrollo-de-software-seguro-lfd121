@@ -135,6 +135,52 @@ npm audit
 
 Con el ID puedes buscar en la NVD qué versiones afecta y cuál es la corrección.
 
+## CWE: Common Weakness Enumeration
+
+La gran mayoría de las vulnerabilidades se pueden **agrupar en categorías**. Con las categorías se puede ver cuáles son las más comunes y qué hacer para que no se repitan.
+
+La [CWE](https://cwe.mitre.org/) (*Common Weakness Enumeration*) es una **lista completa de debilidades de software comunes**. En su terminología, una **debilidad** (*weakness*) es un **tipo** de vulnerabilidad, no un caso concreto.
+
+Cada CWE tiene un ID con número, por ejemplo **CWE-20** (validación de entrada incorrecta). La lista es enorme; el curso no las cubre todas.
+
+### CVE vs CWE
+
+| | CVE | CWE |
+| --- | --- | --- |
+| **Identifica** | Una vulnerabilidad **concreta** en un producto **concreto** | Un **tipo** de vulnerabilidad que puede aparecer en cualquier producto |
+| **Pregunta que responde** | *¿Qué falla exacta tiene esta versión?* | *¿Qué clase de error es?* |
+| **Ejemplo** | CVE-2014-0160 (Heartbleed en OpenSSL) | CWE-125: lectura fuera de los límites de memoria (el tipo de error de Heartbleed) |
+
+> Regla para recordarlo: **CVE = el caso**, **CWE = la categoría**.
+
+## Los rankings: OWASP Top 10 y CWE Top 25
+
+Dos esfuerzos importantes clasifican y priorizan los tipos de vulnerabilidades más relevantes según su **probabilidad y severidad**:
+
+| | OWASP Top 10 | CWE Top 25 |
+| --- | --- | --- |
+| **Quién lo hace** | OWASP (Open Web Application Security Project) | El equipo de CWE (MITRE) |
+| **Alcance** | **Aplicaciones web** | **Todo tipo de software** |
+| **Basado en** | Un amplio consenso sobre los riesgos más críticos de las aplicaciones web | Análisis de datos reales de vulnerabilidades públicas a lo largo de muchos años |
+| **Nombre oficial** | *OWASP Top 10 Web Application Security Risks* | *CWE Top 25 Most Dangerous Software Weaknesses* |
+| **Variantes / extensiones** | OWASP Mobile Top 10 (móviles) y OWASP IoT Top 10 (dispositivos conectados) | Sigue también debilidades más allá de las 25 primeras |
+| **Enlace** | [owasp.org](https://owasp.org/www-project-top-ten/) | [cwe.mitre.org/top25](https://cwe.mitre.org/top25/) |
+
+Las vulnerabilidades de estas listas no solo son **comunes**, sino que suelen tener **consecuencias graves**.
+
+> Resumen del OWASP Top 10:2025 visto en el curso anterior: [OWASP Top 10:2025 — Hoja de resumen](https://claude.ai/artifact/Udqij88iYazRU3xK9AYe54).
+
+### Cambian poco con el tiempo
+
+Las listas se actualizan, pero **cambian muy poco**:
+
+- Muchas debilidades del CWE Top 25 son **las mismas desde hace décadas**: ya aparecían en el estudio de James P. Anderson de **1972** (*Computer Security Technology Planning Study*).
+- La mayoría de los problemas web principales son comunes **desde los años 90**.
+
+Por eso, aprender los tipos principales de vulnerabilidades **sirve durante muchos años**.
+
+> En el curso, las **notas** 🗒️ indican que una vulnerabilidad está en el OWASP Top 10 o en el CWE Top 25.
+
 ## Ideas clave
 
 - **Vulnerabilidad = fallo en cumplir un requisito de seguridad.**
@@ -145,3 +191,5 @@ Con el ID puedes buscar en la NVD qué versiones afecta y cuál es la correcció
 - Como proveedor: **facilita los reportes** (`SECURITY.md`), ten **canales privados** y **corrige rápido**.
 - **CVE** = diccionario global de vulnerabilidades públicas, con formato `CVE-AÑO-NÚMERO`; el número **no** es un contador anual.
 - Los asignan las **CNA** (MITRE es la de último recurso); muchas vulnerabilidades **no tienen CVE**.
+- **CVE = el caso concreto**; **CWE = el tipo** de vulnerabilidad.
+- **OWASP Top 10** (web, por consenso) y **CWE Top 25** (todo software, con datos reales) priorizan los tipos más peligrosos, y **cambian poco con los años**.
