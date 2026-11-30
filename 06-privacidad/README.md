@@ -63,6 +63,33 @@ La forma **más simple y más eficaz** de proteger la privacidad es **no recopil
 | ¿Necesito guardarlo para siempre? | Define un plazo y bórralo cuando venza |
 | ¿Necesito que sea identificable? | Anonimízalo o seudonimízalo |
 
+## Leyes y regulaciones de privacidad
+
+Las leyes de privacidad están **muy extendidas** y reciben varios nombres: *privacidad de la información*, *privacidad de datos* o *protección de datos*.
+
+Que afecten o no a tu software **depende del tipo de datos que recopile**:
+
+- En muchos casos, el software **no necesita hacer nada especial** por privacidad.
+- En otros casos, estas leyes **importan muchísimo** (salud, finanzas, datos de menores, datos biométricos…).
+
+### Base internacional
+
+La privacidad está reconocida como derecho humano en el **artículo 17 del Pacto Internacional de Derechos Civiles y Políticos** (ONU, 1966):
+
+> Nadie será objeto de injerencias arbitrarias o ilegales en su vida privada, su familia, su domicilio o su correspondencia, ni de ataques ilegales a su honra y reputación. Toda persona tiene derecho a la protección de la ley contra esas injerencias o esos ataques.
+
+[Texto oficial del Pacto (ONU)](https://www.ohchr.org/en/instruments-mechanisms/instruments/international-covenant-civil-and-political-rights)
+
+### Cada país tiene sus propias reglas
+
+Cada país, e incluso cada región dentro de un país, tiene sus propias leyes de privacidad. El curso compara dos enfoques: el de **Estados Unidos** y el de **Europa**.
+
+| Jurisdicción | Norma principal |
+| --- | --- |
+| Colombia | Ley 1581 de 2012 (protección de datos personales) |
+| Unión Europea | *Se completa en la siguiente lección* |
+| Estados Unidos | *Se completa en la siguiente lección* |
+
 ## Qué significa para un desarrollador
 
 Proteger la privacidad empieza con **intención**:
