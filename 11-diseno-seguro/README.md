@@ -301,6 +301,37 @@ flowchart LR
 
 > La mediación completa significa que **un componente de confianza verifica cada petición**, sin atajos ni excepciones.
 
+### Ejemplo de diseño inseguro: `maxlength` en el HTML
+
+Una aplicación web envía al cliente un HTML que limita la longitud de un campo a 100 caracteres:
+
+```html
+<input id="name" type="text" maxlength="100">
+```
+
+- **Está bien** como comprobación rápida para evitar **errores accidentales** del usuario.
+- **No sirve como seguridad**: el atacante **controla su propio navegador**, así que saltarse ese límite es trivial y puede enviar una entrada mucho más larga.
+
+No puedes depender del navegador para ninguna comprobación de seguridad si el atacante puede controlarlo o reemplazarlo.
+
+| Validación | Para qué sirve | ¿Es seguridad? |
+| --- | --- | --- |
+| **En el cliente** (HTML, JavaScript) | **Comodidad**: avisar al usuario rápido, sin esperar al servidor | ❌ No: el atacante la controla |
+| **En el servidor** | **Seguridad**: es la que de verdad decide | ✅ Sí: está dentro de la frontera de confianza |
+
+```js
+// La misma regla, repetida en el servidor: esta es la que cuenta
+app.post('/perfil', (req, res) => {
+  const { name } = req.body;
+  if (typeof name !== 'string' || name.length === 0 || name.length > 100) {
+    return res.status(400).json({ error: 'El nombre debe tener entre 1 y 100 caracteres' });
+  }
+  // ...guardar
+});
+```
+
+> La validación en el cliente es útil por **comodidad**, pero las comprobaciones de seguridad **siempre** deben hacerse en el **servidor**.
+
 ```js
 // ✅ La autorización se aplica a TODAS las rutas por defecto (no se puede olvidar en una)
 const router = express.Router();
