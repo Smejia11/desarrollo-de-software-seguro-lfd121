@@ -84,11 +84,43 @@ La privacidad está reconocida como derecho humano en el **artículo 17 del Pact
 
 Cada país, e incluso cada región dentro de un país, tiene sus propias leyes de privacidad. El curso compara dos enfoques: el de **Estados Unidos** y el de **Europa**.
 
-| Jurisdicción | Norma principal |
+| Jurisdicción | Enfoque | Norma principal |
+| --- | --- | --- |
+| Colombia | Ley general | Ley 1581 de 2012 (protección de datos personales) |
+| Unión Europea | **Una ley única e integral** | *Se completa en la siguiente lección* |
+| Estados Unidos | **Leyes por sector** + leyes estatales | No hay una ley única (ver abajo) |
+
+### Estados Unidos: leyes por sector
+
+EE. UU. **no tiene una ley única e integral** de privacidad. El gobierno federal aplica varias leyes, cada una para un **sector o situación** concreta:
+
+| Ley | Año | Qué protege |
+| --- | --- | --- |
+| **FERPA** (*Family Educational Rights and Privacy Act*) | 1974 | Registros educativos de estudiantes |
+| **HIPAA** (*Health Insurance Portability and Accountability Act*) | 1996 | Datos de salud |
+| **COPPA** (*Children's Online Privacy Protection Act*) | 1998 | Datos recopilados de niños |
+| **FACTA** (*Fair and Accurate Credit Transactions Act*) | 2003 | Ciertos datos financieros |
+
+#### US Privacy Act de 1974
+
+La [US Privacy Act (5 U.S.C. 552a)](https://www.govinfo.gov/content/pkg/USCODE-2018-title5/pdf/USCODE-2018-title5-partI-chap5-subchapII-sec552a.pdf) regula cómo las **agencias federales** manejan los registros de ciudadanos y residentes permanentes. Les exige:
+
+1. **Recopilar solo** la información relevante y necesaria para su función.
+2. **Explicar**, al momento de recopilarla, para qué se necesita y cómo se usará.
+3. **Usarla solo** para el propósito declarado, o pedir permiso antes de usarla para otro.
+4. **Protegerla** contra accesos o divulgaciones no autorizados.
+5. **Permitir que cada persona vea** sus registros y **corrija** los errores.
+
+Estos cinco puntos son, en la práctica, una buena lista de **principios de privacidad** para cualquier sistema.
+
+#### Leyes estatales (ejemplo: California)
+
+| Ley | Qué exige |
 | --- | --- |
-| Colombia | Ley 1581 de 2012 (protección de datos personales) |
-| Unión Europea | *Se completa en la siguiente lección* |
-| Estados Unidos | *Se completa en la siguiente lección* |
+| **CalOPPA** (*California Online Privacy Protection Act*) | Los sitios o servicios en línea que recopilan datos personales identificables de residentes de California deben **publicar de forma visible su política de privacidad** y cumplirla |
+| **CCPA** (*California Consumer Privacy Act*, 2018, vigente desde 2020) | Da a los residentes de California el derecho a **saber qué datos personales** recopiló una empresa y a **negarse a su venta** (*opt-out*) |
+
+> Nota: el curso fecha CalOPPA en 2023, pero la ley es de **2003** (vigente desde 2004); probablemente es un error tipográfico del curso.
 
 ## Qué significa para un desarrollador
 
