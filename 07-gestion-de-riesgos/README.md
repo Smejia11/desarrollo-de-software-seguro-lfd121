@@ -73,6 +73,22 @@ Pensar **qué podría salir mal**:
 - **Escribir la lista** para poder compartirla.
 - En este curso interesan los riesgos **de seguridad**.
 
+#### La mentalidad de seguridad
+
+¿Cómo se identifican los riesgos de seguridad si mucha gente ni siquiera los nota? Hace falta una **forma particular de pensar**.
+
+Bruce Schneier lo [ilustra con una anécdota](https://www.schneier.com/blog/archives/2008/03/the_security_mi_1.html) (2008): una empresa vende granjas de hormigas para niños desde 1956. La caja no trae hormigas, sino una tarjeta para pedirlas por correo. Alguien se sorprende de que se puedan recibir hormigas por correo; Schneier señala lo verdaderamente interesante: **la empresa le enviará un tubo de hormigas vivas a cualquier dirección que le indiques**.
+
+Según Schneier, los buenos profesionales de seguridad **ven el mundo de otra forma**: entran a una tienda y notan cómo se podría robar; usan una computadora y piensan en sus vulnerabilidades; votan y piensan cómo se podría votar dos veces.
+
+**¿Se puede aprender esta mentalidad?** Al menos en parte, sí:
+
+- **Checklists, guías y consejos** ayudan a notar los riesgos comunes, sobre todo si se basan en experiencias reales.
+- Una **paranoia leve y sana**: no clínica, sino una conciencia constante de que los riesgos existen y de que **algunos usuarios sí quieren hacerte daño**.
+- Recordar que ciertos usuarios **buscarán a propósito situaciones raras, improbables o inesperadas**, con la esperanza de conseguir privilegios que no les corresponden.
+
+> Al escribir programas seguros, **la paranoia es una virtud**.
+
 ### 3. Análisis
 
 Evaluar cada riesgo con dos atributos:
