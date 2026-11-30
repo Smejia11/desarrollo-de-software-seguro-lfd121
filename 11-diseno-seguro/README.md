@@ -405,6 +405,20 @@ Se puede usar JavaScript de forma segura, solo hay que hacerlo bien:
 
 > Las validaciones del servidor **no son una repetición**: las del cliente **nunca fueron de fiar**, así que la única validación real es la del servidor.
 
+### Ejemplo de diseño inseguro: apps móviles que hacen toda la seguridad
+
+Pasa lo mismo con las **apps móviles** que hacen todas las comprobaciones de seguridad antes de enviar los datos al servidor.
+
+- **No puedes suponer** que las comprobaciones de la app vayan a ejecutarse de verdad: un atacante puede **modificar la app** o incluso **crear una nueva** que se las salte por completo.
+- Tampoco puedes confiar en las **otras apps del mismo dispositivo**: pueden ser maliciosas.
+
+| Dónde | Qué hacer |
+| --- | --- |
+| **App móvil** | Comprobaciones rápidas para la **experiencia de usuario** (avisos, formatos) |
+| **Servidor** | La **validación de seguridad real**: autenticación, autorización y validación de entrada |
+
+> La regla es la misma para navegador, app móvil o cualquier cliente: **todo lo que está fuera de la frontera de confianza puede estar controlado por el atacante**.
+
 > Antipatrón típico: un frontend que se conecta **directamente** a la base de datos con credenciales incrustadas en el código del navegador. Cualquiera puede extraer esas credenciales y hacer lo que permitan. Toda petición debe pasar por una **API en el servidor**.
 
 ## Ideas clave
