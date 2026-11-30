@@ -1,0 +1,47 @@
+# Desarrollo de software seguro (LFD121)
+
+Notas, recursos y ejercicios del curso **[Developing Secure Software (LFD121)](https://trainingportal.linuxfoundation.org/courses/developing-secure-software-lfd121)** de la Linux Foundation, desarrollado por la **OpenSSF (Open Source Security Foundation)**.
+
+## Sobre el curso
+
+El software moderno está bajo ataque constante, pero muchos desarrolladores nunca aprendieron a contrarrestar esos ataques. Este curso explica los **fundamentos del desarrollo de software seguro**, empezando por lo básico de la ciberseguridad, como qué significa realmente la gestión de riesgos.
+
+- **Autor / instructor:** David A. Wheeler (Director de Open Source Supply Chain Security, Linux Foundation)
+- **Modalidad:** en línea, a tu propio ritmo
+- **Duración aproximada:** 14–18 horas
+- **Costo:** gratuito (certificado de finalización gratuito)
+- **Nivel:** intermedio (requiere conocer los fundamentos del desarrollo de software)
+- **Dirigido a:** desarrolladores de software (open y closed source), profesionales DevOps, ingenieros de software y desarrolladores web
+
+## Estructura del curso
+
+El curso se organiza en tres partes:
+
+1. **Requisitos, diseño y reutilización** — gestión de riesgos, pensar como un atacante, requisitos de seguridad, diseño seguro y reutilización segura de software (dependencias).
+2. **Implementación** — prácticas de codificación segura: validación de entradas, manejo seguro de salidas, criptografía, gestión de secretos y errores comunes.
+3. **Verificación y temas especializados** — pruebas de seguridad, análisis estático y dinámico, modelado de amenazas, despliegue y métodos formales.
+
+## Conceptos base
+
+- **Tríada CIA:** Confidencialidad, Integridad y Disponibilidad.
+- **AAA:** Autenticación (¿quién eres?), Autorización (¿qué puedes hacer?) y Auditoría (registro de eventos).
+- **Pensar como un atacante** antes de escribir o modificar el código.
+- **La seguridad es un proceso**, no un estado final.
+
+## Recursos oficiales
+
+- Curso: https://trainingportal.linuxfoundation.org/courses/developing-secure-software-lfd121
+- Contenido abierto del curso (OpenSSF): https://github.com/ossf/secure-sw-dev-fundamentals
+- OpenSSF: https://openssf.org
+
+## Progreso
+
+| Módulo | Estado |
+| --- | --- |
+| Parte 1 — Requisitos, diseño y reutilización | Pendiente |
+| Parte 2 — Implementación | Pendiente |
+| Parte 3 — Verificación y temas especializados | Pendiente |
+
+---
+
+Repositorio personal de estudio. El contenido del curso es propiedad de la Linux Foundation / OpenSSF.
