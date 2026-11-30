@@ -215,6 +215,58 @@ USER node
 CMD ["node", "server.js"]
 ```
 
+### Ejemplos de mínimo privilegio en la práctica
+
+| Situación | Qué hacer | Por qué |
+| --- | --- | --- |
+| **Aplicaciones web** | No dejar que los usuarios lean archivos del servidor como los *include* o los de configuración. En un servidor web tradicional, guardar fuera del **DOCROOT** (la raíz de documentos) todo lo que no se sirva directamente, y negar explícitamente servir archivos que no deben servirse | Esos archivos pueden revelar, sin querer, información suficiente (por ejemplo, contraseñas) para entrar al sistema |
+| **Archivos de configuración del sistema** | Por defecto, los usuarios normales no deben poder **escribir** la configuración del sistema (por ejemplo, `/etc` en Linux); cuando sea práctico, tampoco **leerla**. Si hace falta dar lectura más amplia, usar un **directorio de configuración** (nombre terminado en `.d`) en vez de un único archivo | Los administradores suelen guardar contraseñas y claves en la configuración. Con un directorio, los archivos con secretos pueden tener permisos más estrictos que el resto, y además los gestores de paquetes añaden o quitan archivos fácilmente |
+| **APIs externas** (REST, GraphQL) | No ofrecer operaciones de **escritura** si no se espera que se usen; si se ofrecen, **limitar quién** puede usarlas. Definir **dueños** de los datos y que solo el dueño los modifique. Si es práctico, diseñar el software para que **no pueda escribir** aunque un atacante lo comprometa | Evita que cualquiera modifique cualquier cosa |
+
+```
+/etc/miapp.conf            ← un solo archivo: o todo es legible o nada lo es
+
+/etc/miapp.d/              ← directorio de configuración
+├── 10-general.conf        (644: legible por todos)
+├── 20-logging.conf        (644: legible por todos)
+└── 90-secretos.conf       (600: solo el dueño; contraseñas y claves)
+```
+
+### Error común: no soltar los privilegios en todos los casos
+
+La mala gestión de privilegios es, por desgracia, **común**. Un caso típico: el programa **no suelta los privilegios en todos los caminos**, porque una **excepción se salta** el código que debía soltarlos, o porque ese código no funciona en todos los casos. El programa sigue corriendo con derechos innecesarios.
+
+```mermaid
+flowchart TD
+    A[Sube privilegios] --> B[Hace la tarea privilegiada]
+    B --> C{¿Lanza una excepción?}
+    C -->|No| D[Suelta privilegios]
+    C -->|Sí| E[Salta directo al manejador de errores]
+    E --> F[El programa sigue con privilegios<br/>innecesarios: más daño si lo atacan]
+    D --> G[Sigue sin privilegios]
+```
+
+La solución es soltarlos en un bloque que se ejecute **siempre**, haya error o no:
+
+```js
+// ❌ Si tareaPrivilegiada() lanza una excepción, nunca se sueltan los privilegios
+subirPrivilegios();
+await tareaPrivilegiada();
+soltarPrivilegios();
+
+// ✅ finally se ejecuta siempre, con o sin excepción
+subirPrivilegios();
+try {
+  await tareaPrivilegiada();
+} finally {
+  soltarPrivilegios();
+}
+```
+
+Aplicar bien el mínimo privilegio exige atención en **cada capa**: permisos de archivos, APIs y **manejo de errores**. Cada restricción reduce el daño potencial y hace el sistema más resistente.
+
+> 🗒️ **Nota del curso:** la mala gestión de privilegios está en el CWE Top 25 (n.º 29 en 2021 y n.º 24 en 2019): [**CWE-269**](https://cwe.mitre.org/data/definitions/269.html) (*Improper Privilege Management*).
+
 > 🗒️ **Nota del curso:** los permisos incorrectos son una causa tan común de vulnerabilidades que están en el CWE Top 25 (n.º 22 en 2021 y n.º 15 en 2019): **CWE-732** (*Incorrect Permission Assignment for Critical Resource*). Es todavía peor si los permisos **por defecto** son inseguros: **CWE-276** (*Incorrect Default Permissions*).
 
 ## Ideas clave
@@ -230,3 +282,5 @@ CMD ["node", "server.js"]
 - Orden de preferencia: **no dar privilegios → darlos mínimos → soltarlos pronto → acortar su duración**.
 - Reduce la **superficie de ataque**: nada público que no haga falta, y **nada de debug en producción**.
 - Permisos incorrectos = **CWE-732**; permisos por defecto inseguros = **CWE-276**.
+- Web: nada sensible dentro del **DOCROOT**. Configuración: mejor **directorios `.d`** con permisos estrictos para los secretos. APIs: **sin escrituras innecesarias** y solo el **dueño** modifica sus datos.
+- Suelta los privilegios **en todos los caminos**, incluido el de error (`finally`). Mala gestión de privilegios = **CWE-269**.
