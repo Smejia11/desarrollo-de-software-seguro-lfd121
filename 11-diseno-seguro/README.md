@@ -373,20 +373,37 @@ flowchart TB
     AT ==>|se salta el JS y llama<br/>directo a la API de la BD| BD1
 ```
 
+**La alternativa segura:** todas las comprobaciones de seguridad se hacen en el **servidor**, porque es el sistema en el que se puede confiar. Además, **no hay acceso directo a la base de datos**.
+
 ```mermaid
-flowchart LR
-    subgraph SEGURO["✅ Diseño seguro"]
-        direction LR
-        subgraph NAV2["Navegador · no confiable"]
-            JS2[JavaScript:<br/>solo comodidad<br/>avisos rápidos]
-        end
-        subgraph SRV["Servidor · dentro de la frontera de confianza"]
-            API[API:<br/>autenticación, autorización<br/>y validación de entrada]
-        end
-        JS2 --> API
-        API -->|usuario de BD<br/>con mínimo privilegio| BD2[(Base de datos<br/>no accesible desde Internet)]
+flowchart TB
+    AT[Atacante con sesión válida]
+    subgraph NAV2["Se ejecuta en el navegador · no confiable"]
+        APPJS2[JavaScript propio de la app<br/>checks rápidos solo por comodidad]
+        FW2[Framework o librería JS<br/>React, Angular, Vue, jQuery...]
     end
+    subgraph SRV2["Se ejecuta en el servidor de confianza"]
+        FILES2[Archivos JS que el<br/>navegador descarga]
+        API2[Código del servidor<br/>validación de entrada y control de acceso<br/>relevantes para la seguridad]
+        BD2[(Base de datos<br/>sin acceso directo)]
+        LOGIN2[Mecanismo de login]
+    end
+    FILES2 -.->|se descargan| APPJS2
+    FILES2 -.->|se descargan| FW2
+    FW2 <-->|peticiones| API2
+    API2 <--> BD2
+    API2 <--> LOGIN2
+    AT ==>|aunque se salte el JS,<br/>pasa por los mismos controles| API2
 ```
+
+### ¿No es duplicar la validación?
+
+Se puede usar JavaScript de forma segura, solo hay que hacerlo bien:
+
+- **Sí** puedes mandar JavaScript al cliente y hacer allí algunas comprobaciones, por ejemplo para **dar respuesta rápida** al usuario.
+- Pero si un atacante puede controlar algún navegador (y no los servidores), esas comprobaciones **no cuentan para la seguridad**. Por eso **todas** las comprobaciones de entrada relevantes para la seguridad deben estar **en el servidor**, aunque algunas ya se hayan hecho en el cliente.
+
+> Las validaciones del servidor **no son una repetición**: las del cliente **nunca fueron de fiar**, así que la única validación real es la del servidor.
 
 > Antipatrón típico: un frontend que se conecta **directamente** a la base de datos con credenciales incrustadas en el código del navegador. Cualquiera puede extraer esas credenciales y hacer lo que permitan. Toda petición debe pasar por una **API en el servidor**.
 
