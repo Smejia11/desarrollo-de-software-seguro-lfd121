@@ -181,6 +181,30 @@ Por eso, aprender los tipos principales de vulnerabilidades **sirve durante much
 
 > En el curso, las **notas** 🗒️ indican que una vulnerabilidad está en el OWASP Top 10 o en el CWE Top 25.
 
+## Conocer las vulnerabilidades comunes: necesario, pero no suficiente
+
+El curso dedica mucho tiempo a los tipos comunes de vulnerabilidades. El riesgo es pensar que con eso basta para desarrollar software seguro, y **no es así**.
+
+> **Evitar los errores comunes no basta, por sí solo, para que el software sea seguro.**
+
+### Por qué vale tanto la pena
+
+- Según cómo se mida, entre el **90 % y el 99 %** de las vulnerabilidades caen en estas listas.
+- Prevenir los errores comunes **reduce las vulnerabilidades al menos en un orden de magnitud** (unas 10 veces menos).
+- Pedir "no cometas nunca un error" no es práctico; **sí lo es** identificar y gestionar los tipos de error más comunes.
+- Parte de la razón por la que son tan comunes es que **la mayoría de los desarrolladores no los conoce**. Conocerlos es el **primer paso** para gestionarlos.
+
+> **Consejo:** conocer las vulnerabilidades comunes no hace perfecto tu software, pero te da una **gran ventaja inicial** para hacerlo seguro.
+
+### Una ventaja extra: te enseña a pensar como atacante
+
+Conocer los tipos comunes también ayuda a **detectar otros tipos** de vulnerabilidades:
+
+- A muchos desarrolladores les cuesta ver su sistema **como lo vería un atacante**.
+- Estudiar las vulnerabilidades del pasado te vuelve **más sensible** a las vulnerabilidades en general.
+
+> Conocer las vulnerabilidades comunes **no reemplaza pensar**, pero **te ayuda a pensar**.
+
 ## Ideas clave
 
 - **Vulnerabilidad = fallo en cumplir un requisito de seguridad.**
@@ -193,3 +217,5 @@ Por eso, aprender los tipos principales de vulnerabilidades **sirve durante much
 - Los asignan las **CNA** (MITRE es la de último recurso); muchas vulnerabilidades **no tienen CVE**.
 - **CVE = el caso concreto**; **CWE = el tipo** de vulnerabilidad.
 - **OWASP Top 10** (web, por consenso) y **CWE Top 25** (todo software, con datos reales) priorizan los tipos más peligrosos, y **cambian poco con los años**.
+- Estas listas cubren entre el **90 % y el 99 %** de las vulnerabilidades: prevenirlas reduce los fallos **al menos 10 veces**, pero **no basta por sí solo**.
+- Conocer las vulnerabilidades comunes **no reemplaza pensar, pero ayuda a pensar** como un atacante.
