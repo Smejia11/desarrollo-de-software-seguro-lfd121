@@ -253,6 +253,24 @@ Es **cualquier tratamiento automatizado** de datos personales para **evaluar asp
 - [Uso responsable de blockchain con datos personales — CNIL (Francia)](https://www.cnil.fr/sites/default/files/atoms/files/blockchain_en.pdf)
 - California Online Privacy Protection Act, capítulo 22, *Internet Privacy Requirements* (secciones 22575–22579)
 
+## Telemetría
+
+La **telemetría** son datos sobre **cómo se usa o cómo rinde** el software. Normalmente se recopilan con un mecanismo de **"llamar a casa"** (*phone home*) integrado en el propio software, que envía esos datos a otro lugar.
+
+### Por qué es delicada
+
+La telemetría trae **muchos problemas de privacidad y confidencialidad**. Lo habitual es ofrecer al usuario una opción (*opt-in*) para compartir estadísticas con los desarrolladores, pero **ese acuerdo puede no ser suficiente**.
+
+### Transparencia y control
+
+El usuario debería **saber del todo** qué datos se envían a qué partes (incluido el propio proveedor) y **poder controlar** esa transferencia. Idealmente puede:
+
+1. **Saber** qué datos se envían.
+2. **Entender** quién los recibe.
+3. **Decidir** si se comparten o no.
+
+Referencia: [Política de recopilación y uso de telemetría de la Linux Foundation](https://www.linuxfoundation.org/telemetry-data-policy/). Resume qué considerar antes de implementar telemetría y cómo la gestiona la fundación en sus proyectos open source.
+
 ## Qué significa para un desarrollador
 
 Proteger la privacidad empieza con **intención**:
