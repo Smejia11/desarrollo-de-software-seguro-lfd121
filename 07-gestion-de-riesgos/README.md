@@ -161,6 +161,25 @@ Un software que era seguro hace uno o cinco años **puede no serlo hoy**.
 
 > La seguridad no es *"fire and forget"* (lanzar y olvidarse): hay que **considerarla de forma continua**.
 
+## Las checklists no son seguridad
+
+No hay que confundir **checklists, guías y consejos** con la seguridad misma.
+
+| Lo que sí son | Lo que no son |
+| --- | --- |
+| Útiles para **identificar riesgos** y formas razonables de tratarlos | **La meta**: son solo una ayuda para llegar a ella |
+| Un ahorro de tiempo y problemas | Una garantía: puedes cumplirlas todas y tener un software muy inseguro |
+| Una buena ayuda para que otros **evalúen** la seguridad de un software | Obligatorias siempre: puedes descartar algunas que no apliquen y tener un software muy seguro |
+| Experiencia acumulada de otros, que sería un error ignorar | Un sustituto del criterio propio |
+
+> **No hay sustituto para pensar.**
+
+Los consejos de este curso (y las checklists de estas notas) recogen lecciones de otros desarrolladores, pero son solo una **ayuda**. Al desarrollar:
+
+- Piensa **continuamente** en cómo podría un atacante explotar tu sistema.
+- **Anticipa** los problemas mientras todavía son riesgos.
+- **Mitígalos** antes de que se conviertan en problemas.
+
 ## Ideas clave
 
 - **Riesgo = problema potencial**; cuando ocurre, ya es un problema.
@@ -172,3 +191,4 @@ Un software que era seguro hace uno o cinco años **puede no serlo hoy**.
 - Criticidad = **probabilidad × severidad**.
 - Tratamiento: **aceptar, evitar, transferir o controlar**. En seguridad, lo más práctico suele ser **controlar**.
 - **La seguridad es un proceso, no un producto**: no tiene que ser perfecta, pero los riesgos deben ser manejables y revisarse de forma continua.
+- **Las checklists ayudan, pero no son seguridad**: no hay sustituto para pensar como un atacante.
