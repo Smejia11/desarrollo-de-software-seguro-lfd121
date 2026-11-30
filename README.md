@@ -43,6 +43,7 @@ El curso se organiza en tres partes:
 5. [Confianza y seguridad](05-confianza/README.md) — confiable vs confianza, usuario no confiable
 6. [Privacidad](06-privacidad/README.md) — qué es, relación con la seguridad, por qué importa
 7. [Gestión de riesgos](07-gestion-de-riesgos/README.md) — qué es un riesgo, el riesgo cero no existe, pensar en riesgos desde el diseño
+8. [Defensa en amplitud](08-defensa-en-amplitud/README.md) — la seguridad en cada fase del ciclo de desarrollo
 
 ## Progreso
 
@@ -55,6 +56,7 @@ El curso se organiza en tres partes:
 | Confianza y seguridad | Completado |
 | Privacidad | Completado |
 | Gestión de riesgos | Completado |
+| Defensa en amplitud | Completado |
 | Parte 1 — Requisitos, diseño y reutilización | Pendiente |
 | Parte 2 — Implementación | Pendiente |
 | Parte 3 — Verificación y temas especializados | Pendiente |
