@@ -431,6 +431,28 @@ El mensaje **no** es que el servidor siempre sea confiable y el cliente nunca. L
 
 > La confianza depende del **entorno**, no de si el código corre en un cliente o en un servidor. La pregunta clave es siempre: **¿de qué lado de la frontera de confianza está esto?**
 
+### La clave: el código de confianza, en un entorno de confianza
+
+> 🔑 **Todo código en el que necesites confiar debe ejecutarse en un entorno en el que puedas confiar**, nunca en un sistema que pueda controlar un atacante.
+
+- Usar JavaScript del lado del cliente, WebAssembly o apps móviles **no es el problema**. Escribir navegadores tampoco. El problema es **depender** de un sistema que puede controlar un atacante.
+- En un sistema web cliente-servidor típico, el **código del servidor** (que controlas tú) debe hacer **todas** las comprobaciones de seguridad: el atacante puede construir o modificar su propio cliente, incluido el JavaScript que le mandó el servidor.
+- Las comprobaciones rápidas en sistemas no confiables están bien **para dar respuesta al usuario**; para la seguridad, todas se hacen (o se **rehacen**) en un sistema de total confianza.
+- El **lenguaje da igual**: en el servidor puedes validar con JavaScript (Node.js), WebAssembly o lo que sea; lo que importa es **dónde** se ejecuta.
+
+### No uses la ofuscación como defensa
+
+Algunos desarrolladores intentan ejecutar código de confianza en sistemas no confiables **ofuscándolo**: usan herramientas que lo vuelven difícil de leer, como la **minificación** de JavaScript, con la esperanza de que nadie lo entienda. **No lo hagas.**
+
+| Mito | Realidad |
+| --- | --- |
+| "Minificado, nadie entiende mi código" | La minificación sirve para **reducir el tamaño** del archivo, no para esconder la lógica ni impedir que lo modifiquen |
+| "Ofuscado, es imposible de revertir" | Todo lo que se ofusca **se puede desofuscar**, y es muy fácil con herramientas gratuitas (por ejemplo, el botón *Pretty print* `{}` de las DevTools del navegador) |
+
+Esto conecta con el principio de **diseño abierto** de Saltzer y Schroeder: la seguridad no debe depender de que el atacante no conozca el mecanismo.
+
+> **Ejecuta el software de confianza solo en entornos de confianza.** Así se mantiene seguro y confiable.
+
 > Antipatrón típico: un frontend que se conecta **directamente** a la base de datos con credenciales incrustadas en el código del navegador. Cualquiera puede extraer esas credenciales y hacer lo que permitan. Toda petición debe pasar por una **API en el servidor**.
 
 ## Ideas clave
@@ -451,3 +473,4 @@ El mensaje **no** es que el servidor siempre sea confiable y el cliente nunca. L
 - **Mediación completa**: cada petición de fuera de la frontera de confianza se comprueba (autorización y entrada válida) **en un componente de confianza**, sin atajos ni excepciones. Nunca confíes en comprobaciones hechas en un sistema que controla el atacante.
 - Validar en el cliente (HTML, JavaScript, WASM, app móvil) es **comodidad**; la **seguridad** se valida en el entorno de confianza, y eso **no es duplicar**.
 - No es "servidor bueno, cliente malo": la confianza depende del **entorno**. El código en el que confías debe correr en un entorno de confianza.
+- La **ofuscación o minificación no es seguridad**: todo lo ofuscado se puede desofuscar (viola el **diseño abierto**).
