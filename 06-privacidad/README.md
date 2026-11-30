@@ -87,7 +87,7 @@ Cada país, e incluso cada región dentro de un país, tiene sus propias leyes d
 | Jurisdicción | Enfoque | Norma principal |
 | --- | --- | --- |
 | Colombia | Ley general | Ley 1581 de 2012 (protección de datos personales) |
-| Unión Europea | **Una ley única e integral** | *Se completa en la siguiente lección* |
+| Unión Europea | **Una ley única e integral** | GDPR (Reglamento General de Protección de Datos) |
 | Estados Unidos | **Leyes por sector** + leyes estatales | No hay una ley única (ver abajo) |
 
 ### Estados Unidos: leyes por sector
@@ -121,6 +121,80 @@ Estos cinco puntos son, en la práctica, una buena lista de **principios de priv
 | **CCPA** (*California Consumer Privacy Act*, 2018, vigente desde 2020) | Da a los residentes de California el derecho a **saber qué datos personales** recopiló una empresa y a **negarse a su venta** (*opt-out*) |
 
 > Nota: el curso fecha CalOPPA en 2023, pero la ley es de **2003** (vigente desde 2004); probablemente es un error tipográfico del curso.
+
+### Unión Europea: GDPR
+
+A diferencia de EE. UU., Europa tiene **una sola ley integral**: el **GDPR** (*General Data Protection Regulation*, en español RGPD). Entenderlo ayuda a interpretar casi cualquier otro requisito de privacidad.
+
+#### ¿A quién aplica?
+
+Protege los datos personales de las personas **que están en la UE**:
+
+- **Aunque el tratamiento ocurra fuera de la UE** (por ejemplo, un servidor en Colombia).
+- **Aunque las personas no sean ciudadanas europeas** (por ejemplo, un turista en Madrid).
+
+Por eso aplica en muchísimos casos, incluso a empresas de fuera de Europa.
+
+#### Multas
+
+Las infracciones graves pueden costar hasta **20 millones de euros** o el **4 % de la facturación anual mundial** del ejercicio anterior, **lo que sea mayor**.
+
+#### Dato personal (artículo 4)
+
+Según el [artículo 4 del GDPR](https://gdpr-info.eu/art-4-gdpr/), es **toda información sobre una persona física identificada o identificable** (el "interesado"). Es identificable si se la puede identificar, directa o indirectamente, mediante un nombre, un número de identificación, datos de ubicación, un identificador en línea, o uno o varios rasgos de su identidad física, fisiológica, genética, psíquica, económica, cultural o social.
+
+Lo importante: no es solo el dato que identifica a alguien, sino **también todo dato vinculado** a ese dato.
+
+| Ejemplo | ¿Dato personal? |
+| --- | --- |
+| La dirección postal de una persona | Sí |
+| Sus habilidades o preferencias | Sí, **si están vinculadas** (o se pueden vincular razonablemente) a datos que la identifican |
+
+#### Datos sensibles (categorías especiales)
+
+Tienen **restricciones más fuertes** para recopilarlos y tratarlos:
+
+- Origen racial o étnico
+- Opiniones políticas, creencias religiosas o filosóficas, afiliación sindical
+- Datos genéticos
+- Datos biométricos usados para identificar de forma única a una persona
+- Datos de salud
+- Datos sobre la vida sexual u orientación sexual
+
+#### Tratamiento, responsable y encargado
+
+- **Tratamiento** (*processing*): **cualquier operación** sobre datos personales: recopilar, almacenar, consultar, transmitir o borrar, sea automatizada o no.
+- **Responsable** (*controller*): quien **decide el propósito y los medios** del tratamiento.
+- **Encargado** (*processor*): un tercero que trata los datos **por cuenta del responsable**.
+
+> Ejemplo: una aseguradora (responsable) contrata a una empresa de software que aloja y procesa los datos de sus clientes (encargado). Ambos deben cumplir el GDPR.
+
+#### Los 7 principios del GDPR
+
+Guían todo el reglamento. Conocerlos permite juzgar si un uso de datos personales es aceptable.
+
+| # | Principio | Qué significa |
+| --- | --- | --- |
+| 1 | **Licitud, lealtad y transparencia** | Tratar los datos de forma legal, justa y transparente para la persona |
+| 2 | **Limitación de la finalidad** | Usar los datos solo para fines compatibles con los fines legítimos por los que se recopilaron |
+| 3 | **Minimización de datos** | Recopilar solo lo adecuado para esos fines |
+| 4 | **Exactitud** | Mantener los datos exactos y actualizados; borrar o corregir los inexactos |
+| 5 | **Limitación del plazo de conservación** | Guardar los datos de forma identificable solo el tiempo necesario |
+| 6 | **Integridad y confidencialidad** | Tratar los datos con la seguridad adecuada |
+| 7 | **Responsabilidad proactiva** (*accountability*) | El responsable debe cumplir los principios anteriores **y poder demostrarlo** |
+
+El principio 6 conecta directamente con la tríada CIA de la [nota 01](../01-fundamentos-de-seguridad/README.md): sin seguridad, no hay privacidad.
+
+#### Los principios llevados al código
+
+| Principio | En la práctica |
+| --- | --- |
+| Minimización | El formulario solo pide los campos imprescindibles |
+| Limitación de finalidad | Los datos de la cotización no se usan para marketing sin consentimiento |
+| Exactitud | El usuario puede editar sus datos desde su perfil |
+| Plazo de conservación | Un job (por ejemplo, con BullMQ) anonimiza o borra los datos cuando vence el plazo |
+| Integridad y confidencialidad | HTTPS, cifrado en reposo y control de acceso |
+| Responsabilidad proactiva | Logs de auditoría y documentación de qué datos se tratan y por qué |
 
 ## Qué significa para un desarrollador
 
