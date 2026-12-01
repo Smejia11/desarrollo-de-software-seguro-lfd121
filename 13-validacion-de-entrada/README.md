@@ -1281,6 +1281,60 @@ obtener(@Param('id') id: string, @Usuario() user: UsuarioActual) {
 
 > 🗒️ **Nota del curso:** la autorización inadecuada es tan común que *Broken Access Control* fue el **n.º 5 del OWASP Top 10 de 2017** y el **n.º 1 en 2021** (y sigue siendo **A01:2025**). En el CWE Top 25: **autorización incorrecta**, [CWE-863](https://cwe.mitre.org/data/definitions/863.html) (n.º 38 en 2021, n.º 33 en 2019), y **autorización ausente**, [CWE-862](https://cwe.mitre.org/data/definitions/862.html) (n.º 18 en 2021, n.º 34 en 2019).
 
+## Identificación y autenticación (I&A)
+
+Para autorizar algo, antes tiene que haber **identificación y autenticación**: asegurarse de que la petición viene de quien dice ser.
+
+| Recomendación | Detalle |
+| --- | --- |
+| **Usa servicios, librerías o frameworks reconocidos** | No construyas tu propia autenticación si puedes evitarlo (Entra ID, Auth0, Keycloak, Passport…) y revisa con cuidado cómo manejas los datos de identidad |
+| **Valida la identidad antes de hacer nada con ella** | El usuario o el email también son entrada no confiable: valídalos primero para reducir los ataques al proceso de login |
+| **Mensaje genérico al fallar** | Responde solo **"login fallido"** (o similar) cuando falle la combinación de identidad y contraseña. **No digas si el usuario existe**: así el atacante no puede confirmar qué cuentas son válidas |
+| **Soporta MFA** | Directamente o mediante un servicio: es más fuerte que solo contraseña |
+
+### Login que no revela si el usuario existe (probado)
+
+El mensaje genérico no basta si el **tiempo de respuesta** delata la diferencia: comprobar una contraseña con un hash lento tarda decenas de milisegundos, mientras que buscar un usuario que no existe tarda casi cero. Por eso se calcula **siempre** un hash, aunque el usuario no exista:
+
+```js
+// HASH_FICTICIO se calcula una vez al arrancar, con el mismo algoritmo que las contraseñas reales
+async function login(email, password) {
+  const usuario = await Usuario.findOne({ email });
+  const ok = await verificarPassword(password, usuario?.hash ?? HASH_FICTICIO);
+  if (!usuario || !ok) throw new Error('Usuario o contraseña incorrectos');   // mismo mensaje siempre
+  return usuario;
+}
+```
+
+| Intento | Mensaje | Tiempo |
+| --- | --- | --- |
+| Usuario existe, contraseña correcta | OK | ~52 ms |
+| Usuario existe, contraseña incorrecta | Usuario o contraseña incorrectos | ~50 ms |
+| Usuario **no existe** | Usuario o contraseña incorrectos | ~39 ms (sin el hash ficticio: **~0,003 ms**) |
+
+### Buenas prácticas con contraseñas
+
+| Práctica | Por qué | Cómo |
+| --- | --- | --- |
+| **No mostrar más de 1 carácter** de la contraseña a la vez | Que nadie la vea por encima del hombro (*shoulder surfing*) | `<input type="password">` |
+| **Permitir gestores de contraseñas** al iniciar sesión, crearla o cambiarla | Obligar a escribirla a mano empuja a usar contraseñas malas y desanima el uso de gestores (considerado una buena práctica) | **No bloquear pegar** en el campo; usar `autocomplete="current-password"` y `"new-password"` |
+| **Pedir la contraseña actual** al cambiarla | Si el atacante controla la cuenta un momento, no puede cambiar la contraseña fácilmente | Campo obligatorio en el formulario y comprobado en el servidor |
+| **Pedir la nueva contraseña dos veces** y comprobar que coinciden | Que se use la contraseña que el usuario quería, y que el gestor la envía de forma consistente | Comparar ambos campos |
+| **Avisar al usuario** cuando cambia una credencial (contraseña, tokens MFA) | Si no fue él, se entera **de inmediato** | Email o SMS |
+
+```html
+<!-- Login -->
+<input type="email"    name="email"    autocomplete="username" required>
+<input type="password" name="password" autocomplete="current-password" required>
+
+<!-- Cambio de contraseña: actual + nueva dos veces, y sin bloquear "pegar" -->
+<input type="password" name="actual"    autocomplete="current-password" required>
+<input type="password" name="nueva"     autocomplete="new-password" required>
+<input type="password" name="confirmar" autocomplete="new-password" required>
+```
+
+> 🗒️ **Nota del curso:** *Identification and Authentication Failures* fue el **n.º 7 del OWASP Top 10 de 2021** (en 2025, **A07:2025 Authentication Failures**). *Broken Authentication* fue el **n.º 2 en 2017**. En el CWE Top 25: **autenticación incorrecta**, [CWE-287](https://cwe.mitre.org/data/definitions/287.html) (n.º 13 en 2019, n.º 14 en 2021), y **falta de autenticación en una función crítica**, [CWE-306](https://cwe.mitre.org/data/definitions/306.html) (n.º 11 en 2021, n.º 36 en 2019).
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -1366,3 +1420,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **CSV**: Excel y LibreOffice **ejecutan** las celdas que empiezan por `=`, `+`, `-` o `@` (inyección de fórmulas). Valida **cada columna según su tipo** al leer, y **neutraliza** (prefijo `'`) al exportar. **CWE-1236**.
 - **Subidas de archivos**: allowlist de tipos y extensiones, nombres solo alfanuméricos (nada de `/` ni `\`), y comprobar el **contenido real** (bytes mágicos), no solo la extensión o el MIME declarado. Genera tú el nombre y guarda fuera de la carpeta pública. **CWE-434**.
 - **Superficie de ataque** = que el atacante no pueda llegar a la mayoría de las interfaces. **Autoriza cada petición**, temprano y de forma que no se pueda saltar (controlador **y** modelo). **CWE-862/863**, **OWASP A01**.
+- **I&A**: usa servicios reconocidos, valida la identidad antes de usarla, responde siempre **"login fallido"** sin revelar si el usuario existe (ni por el mensaje ni por el tiempo), soporta **MFA**, permite **gestores de contraseñas**, pide la contraseña actual al cambiarla y **avisa** de los cambios. **CWE-287/306**.
