@@ -68,9 +68,153 @@ El OSS se puede **revisar y desarrollar en colaboración** en todo el mundo.
 
 Como es tan común, el curso se centra en **cómo evaluar el software de código abierto antes de reutilizarlo**. Muchos de esos consejos sirven también para el software de código cerrado.
 
+## Cómo evaluar software de código abierto antes de usarlo
+
+La **OpenSSF** publicó una [*Concise Guide for Evaluating Open Source Software*](https://best.openssf.org/Concise-Guide-for-Evaluating-Open-Source-Software). Su recomendación: antes de usar una dependencia o herramienta de código abierto, **identifica candidatos y evalúa los principales** según tus necesidades, en cuanto a **seguridad y sostenibilidad**.
+
+```mermaid
+flowchart TD
+    A[Necesito una funcionalidad] --> B{¿Puedo hacerlo con lo<br/>que ya tengo?}
+    B -->|Sí| Z[No agregues la dependencia]
+    B -->|No| C[Busca candidatos]
+    C --> D{¿Es el paquete auténtico?<br/>nombre, repositorio, popularidad}
+    D -->|Dudoso| X[Descártalo:<br/>posible typosquatting]
+    D -->|Sí| E{¿Está mantenido?<br/>actividad y releases en 12 meses}
+    E -->|No| X2[Busca otra opción]
+    E -->|Sí| F{¿Buenas prácticas de seguridad?<br/>Scorecard, vulnerabilidades,<br/>política de seguridad}
+    F -->|No| X2
+    F -->|Sí| G[Pruébalo en un entorno aislado<br/>y revisa sus dependencias y scripts]
+    G --> H[Úsalo, fija la versión<br/>y vigílalo con el tiempo]
+```
+
+### Checklist de evaluación
+
+#### 1. Evaluación inicial
+
+- [ ] **¿Es necesaria?** ¿Se puede evitar usando componentes que ya tienes? Cada dependencia nueva **amplía la superficie de ataque**: si ella o sus dependencias transitivas se comprometen, tu sistema también.
+- [ ] **¿Es auténtica?** Que sea la versión original de la fuente autorizada, no un fork personal ni uno controlado por un atacante. Revisa el nombre y el enlace desde la web del proyecto, la relación de fork en GitHub o GitLab, si está asociado a una fundación, su fecha de creación y su popularidad. Esto contrarresta el **typosquatting**: un nombre "casi correcto" creado por un atacante.
+
+#### 2. Mantenimiento y sostenibilidad
+
+El software sin mantenimiento es un riesgo: casi todo necesita mantenimiento continuo, y si no lo tiene, probablemente es inseguro.
+
+- [ ] **Actividad**: commits significativos en los **últimos 12 meses**.
+- [ ] **Comunicación**: releases o anuncios recientes de los mantenedores.
+- [ ] **Diversidad de mantenedores**: más de uno, idealmente de **organizaciones distintas**, para evitar un único punto de fallo (aunque muchos proyectos muy usados tienen un solo mantenedor).
+- [ ] **Release reciente**: la última versión salió en los **últimos 12 meses**.
+- [ ] **Estabilidad de la versión**: desconfía si empieza por `0`, o incluye `alpha` o `beta`.
+
+#### 3. Prácticas de seguridad
+
+- [ ] **Badge de buenas prácticas** de la [OpenSSF](https://www.bestpractices.dev/), o en camino de obtenerlo.
+- [ ] **Dependencias** relativamente al día.
+- [ ] **Seguridad del repositorio**: usan las funciones de seguridad de la plataforma (por ejemplo, **protección de ramas** en GitHub o GitLab).
+- [ ] **Auditorías de seguridad**: si existen, que las vulnerabilidades encontradas estén corregidas (son poco comunes; ver las [revisiones de seguridad de la OpenSSF](https://github.com/ossf/security-reviews)).
+- [ ] **Desarrollo seguro**: aplican buenas prácticas (por ejemplo, la *Concise Guide for Developing More Secure Software* o el *OpenSSF Open Source Security Baseline*).
+- [ ] **Documentación de seguridad**: explican **por qué** es seguro (un *assurance case*).
+- [ ] **Respuesta a fallos**: corrigen los bugs de seguridad a tiempo, publican parches para versiones anteriores y tienen versión **LTS**.
+- [ ] **Puntuaciones**: revisa [deps.dev](https://deps.dev), incluido su puntaje de **OpenSSF Scorecard** y las vulnerabilidades conocidas.
+- [ ] **Pruebas**: tests automáticos en su CI y buena cobertura.
+- [ ] **Vulnerabilidades**: la versión actual **no tiene vulnerabilidades conocidas importantes**, sobre todo antiguas. Las organizaciones pueden aplicar la especificación **OpenChain Security Assurance 1.1** para revisarlo de forma sistemática al incorporar software y cuando salgan nuevas vulnerabilidades.
+- [ ] Opcional: metodologías formales como *Principles for Software Assurance Assessment* (SAFECode, 2019).
+
+#### 4. Usabilidad y seguridad
+
+- [ ] **Interfaz fácil de usar de forma segura**: por ejemplo, si maneja un lenguaje de consultas, ¿soporta **consultas parametrizadas**?
+- [ ] **Interfaz estable**, o con una política clara para los cambios incompatibles. Una API inestable hace muy difícil actualizar (por ejemplo, para corregir una vulnerabilidad).
+- [ ] **Valores por defecto seguros**: la configuración por defecto y los "ejemplos simples" son seguros (por ejemplo, cifrado activado por defecto). **Si no lo son, evítalo.**
+- [ ] **Guía de uso seguro** disponible.
+- [ ] **Cómo reportar vulnerabilidades**: hay instrucciones (por ejemplo, un `SECURITY.md`; ver [nota 10](../10-vulnerabilidades/README.md)).
+
+#### 5. Adopción y licencias
+
+Las licencias no son seguridad en sí, pero influyen mucho: los proyectos **sin licencia clara suelen fallar también en otras buenas prácticas**.
+
+- [ ] **Licencia clara**: cada componente tiene licencia, es una licencia **OSI** muy usada si es OSS, y es compatible con tu uso.
+- [ ] **Nombre**: ¿hay un nombre parecido mucho más popular? Podría ser **typosquatting**.
+- [ ] **Adopción**: un software muy usado tiene más información sobre cómo usarlo de forma segura y más gente pendiente de su seguridad.
+- [ ] **Que de verdad resuelva tu problema**: evita el *Hype Driven Development*. No lo elijas solo porque lo usan grandes empresas o porque está de moda.
+
+#### 6. Pruebas prácticas
+
+- [ ] **Comportamiento**: agrégalo como prueba, idealmente en un **entorno aislado**. ¿Se comporta de forma maliciosa, por ejemplo intentando sacar datos sensibles?
+- [ ] **Impacto en las dependencias**: ¿agrega dependencias indirectas inesperadas o innecesarias en producción, como dependencias que solo se necesitan en desarrollo o pruebas? Cada dependencia nueva es un posible problema de soporte o un ataque a la cadena de suministro.
+
+#### 7. Revisión del código
+
+- [ ] **Completitud**: señales de código inseguro o incompleto (por ejemplo, muchos `TODO`).
+- [ ] **Código malicioso**: revisa los **scripts de instalación**, intentos de leer `~/.ssh` o **variables de entorno**, valores **codificados u ofuscados** que se ejecutan, y los **commits más recientes** (un atacante pudo agregarlos hace poco). Referencia: *Backstabber's Knife Collection*.
+- [ ] **Sandbox**: ejecútalo en un entorno aislado para intentar detectar comportamiento malicioso.
+- [ ] **Señales de seguridad en el código**: validación rigurosa de la entrada no confiable, consultas parametrizadas…
+- [ ] **Análisis estático**: ¿cuáles son los principales problemas que reportan las herramientas?
+- [ ] **Tests**: ejecuta sus pruebas y comprueba que pasan.
+
+### Dónde encontrar esta información
+
+Además de un buscador: la web del proyecto y su repositorio, la página del paquete en el registro de su ecosistema (npm, PyPI…), [deps.dev](https://deps.dev), [metrics.openssf.org](https://metrics.openssf.org), [libraries.io](https://libraries.io), [Black Duck OpenHub](https://openhub.net) y [Linux Foundation LFX](https://lfx.linuxfoundation.org).
+
+Otros recursos: la guía de Tidelift para elegir paquetes (2021) y *How to Evaluate Open Source Software / Free Software (OSS/FS) Programs*.
+
+> Casi todas estas preguntas sirven también para **software de código cerrado** que vayas a reutilizar.
+
+### En la práctica con npm
+
+```bash
+# Autenticidad, popularidad, mantenedores y fecha de la última versión
+npm view express name version maintainers time.modified repository.url
+
+# ¿Tiene scripts que se ejecutan al instalar? (vector típico de código malicioso)
+npm view <paquete> scripts
+
+# ¿Cuántas dependencias transitivas arrastra?
+npm ls <paquete> --all
+
+# Vulnerabilidades conocidas en tu proyecto
+npm audit
+
+# Puntaje OpenSSF Scorecard del repositorio (herramienta scorecard)
+scorecard --repo=github.com/expressjs/express
+```
+
+## SBOM: la lista de materiales del software
+
+La mayoría del software depende de otro software, que a su vez depende de otro, en **muchos niveles**. Un **SBOM** (*Software Bill of Materials*) es un **inventario anidado** de los componentes que forman un software.
+
+Muchos ecosistemas tienen formatos propios; estos formatos sirven para cualquier ecosistema:
+
+| Formato | Enlace |
+| --- | --- |
+| **SPDX** (*Software Package Data Exchange*) | [spdx.dev](https://spdx.dev) |
+| **SWID** (*Software ID*) | [NIST SWID](https://csrc.nist.gov/projects/Software-Identification-SWID) |
+| **CycloneDX** | [cyclonedx.org](https://cyclonedx.org) |
+
+- Si el componente que evalúas **tiene SBOM**, es más fácil responder las preguntas del checklist.
+- También es buena práctica **ofrecer un SBOM** a los usuarios de tu software, por las mismas razones.
+
+```bash
+# npm puede generar el SBOM de tu proyecto
+npm sbom --sbom-format cyclonedx > sbom.json
+```
+
+## Historia real: typosquatting con `jeIlyfish` y `python3-dateutil` (2019)
+
+El **1 de diciembre de 2019**, el desarrollador alemán **Lukas Martini** descubrió dos librerías maliciosas en **PyPI** (el repositorio de paquetes de Python) que hacían **typosquatting** y **robaban las claves privadas SSH y GPG** de los desarrolladores que las usaban.
+
+| Paquete malicioso | Imitaba a | Cómo funcionaba | Tiempo publicado |
+| --- | --- | --- | --- |
+| `jeIlyfish` | `jellyfish` | El tercer carácter es una **"I" mayúscula**, no una "l" minúscula. Contenía el código que robaba las claves | **Casi un año** |
+| `python3-dateutil` | `dateutil` | No tenía código malicioso propio: **cargaba `jeIlyfish` como dependencia** | **Dos días** |
+
+PyPI eliminó ambas librerías **el mismo día** en que se le avisó (fuente: Catalin Cimpanu, ZDNet, 2019).
+
+> Lección: un solo carácter cambiado basta. Por eso hay que **verificar la autenticidad** de cada dependencia, y por eso un paquete aparentemente limpio puede ser peligroso por **lo que arrastra**.
+
 ## Ideas clave
 
 - La mayor parte de un producto de software es **software reutilizado**: su seguridad es tu seguridad.
 - Elegir dependencias es parte del **diseño** o de la **cadena de suministro**: en cualquier caso, importa.
 - **Evalúa las extensiones por separado**: el mayor riesgo suele estar ahí (en WordPress, solo el 0,58 % de las vulnerabilidades eran del núcleo).
 - Entre el **77 % y el 90 %** de una aplicación típica es **código abierto**.
+- Antes de agregar una dependencia: **¿es necesaria?**, **¿es auténtica?** (typosquatting), **¿está mantenida?** (actividad en 12 meses), **¿tiene buenas prácticas?** (Scorecard, deps.dev, sin vulnerabilidades conocidas) y **pruébala aislada**.
+- Revisa los **scripts de instalación** y las **dependencias transitivas**: un paquete limpio puede arrastrar uno malicioso (`python3-dateutil` → `jeIlyfish`).
+- Un **SBOM** (SPDX, SWID, CycloneDX) es el inventario de componentes: úsalo para evaluar y ofrécelo a tus usuarios.
