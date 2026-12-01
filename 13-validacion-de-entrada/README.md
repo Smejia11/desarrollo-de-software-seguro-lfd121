@@ -756,6 +756,54 @@ describe('PLACA', () => {
 
 > Si alguien cambia `USO` por el patrón con el error, `/^particular|publico$/`, el test `rechaza "DROP TABLE; publico"` **falla** y lo detecta antes del despliegue. Para eso sirven las pruebas negativas.
 
+## ReDoS: denegación de servicio por expresiones regulares
+
+Todo código nuevo puede introducir una vulnerabilidad, **sobre todo el que busca mejorar la seguridad**, porque un fallo ahí afecta justo a la seguridad.
+
+Al añadir validaciones con regex puedes introducir sin querer un **ReDoS** (*Regular Expression Denial of Service*): el atacante fuerza casos en los que la regex tarda **muchísimo** en ejecutarse (incluso **días o años**). Resultado: una **denegación de servicio**, en la que **unos pocos datos** bastan para dejar el servicio **no disponible**.
+
+> No es teórico: en **2020** se encontró en el paquete de npm **`websocket-extensions`** y en su versión de Ruby: [CVE-2020-7662](https://www.cve.org/CVERecord?id=CVE-2020-7662) y [CVE-2020-7663](https://www.cve.org/CVERecord?id=CVE-2020-7663).
+
+⚠️ La mayoría de las implementaciones tienen un **peor caso de tiempo exponencial** respecto al tamaño de la entrada: incluso entradas pequeñas pueden provocar ralentizaciones enormes.
+
+### Cómo funcionan los motores de regex
+
+| | **DFA** (autómata finito determinista) | **NFA** (autómata finito no determinista) |
+| --- | --- | --- |
+| **Velocidad** | Rápido y eficiente | Depende del patrón |
+| **Retroceso** (*backtracking*) | **Nunca** retrocede | Puede retroceder **una y otra vez**, probando muchas combinaciones |
+| **ReDoS** | ✅ **Inmune** | ⚠️ **Potencialmente vulnerable** |
+| **Funcionalidad** | Limitada | Más flexible y expresivo |
+| **Uso** | RE2, Go, Rust `regex` | **La mayoría de los motores modernos**, incluido el de **JavaScript (V8)** |
+
+Los motores NFA son los **más comunes** y los **más expuestos**: con ciertos patrones caen en un peor caso donde **exploran todos los caminos posibles**. Para muchos patrones no es un problema, pero algunos hacen ese peor caso **terrible**.
+
+### Medido en Node.js
+
+El patrón clásico vulnerable es `^(a+)+$`: un cuantificador **dentro de otro**. Ante un texto que casi coincide (muchas `a` y un `!` al final), el motor prueba **todas** las formas de repartir las `a` entre los dos `+` antes de rendirse:
+
+| Entrada (`'a'` × n + `'!'`) | Tiempo con `/^(a+)+$/` |
+| --- | --- |
+| n = 22 | 25 ms |
+| n = 24 | 111 ms |
+| n = 26 | 402 ms |
+| n = 36 | ~7 minutos (extrapolado: el tiempo se **duplica** con cada carácter) |
+| n = 46 | ~días |
+
+En cambio, el patrón equivalente **sin anidar**, `/^a+$/`, procesa **100 000** caracteres en **0,6 ms**.
+
+> **En Node.js es todavía más grave**: Node es **monohilo**. Mientras la regex trabaja, el **event loop queda bloqueado** y el servidor no atiende **ninguna** otra petición. Una sola petición maliciosa tumba la API para todos.
+
+```js
+// ❌ Cuantificadores anidados: vulnerable a ReDoS
+app.get('/buscar', (req, res) => {
+  if (/^(a+)+$/.test(req.query.q)) { /* ... */ }   // ?q=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa! bloquea el servidor
+});
+
+// ✅ Limita la longitud ANTES de aplicar la regex, y usa patrones sin anidar
+app.get('/buscar', query('q').isLength({ max: 80 }).matches(/^a+$/), handler);
+```
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -834,3 +882,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **Las regex varían entre lenguajes** (BRE, ERE, PCRE): anclas, `.` y saltos de línea, Unicode, NUL y mayúsculas. JavaScript: `^...$`; Python: `^...\Z`; Ruby: `\A...\z`. **Revisa la documentación** de tu motor.
 - **Alternativas**: `^aa|bb$` significa "empieza por aa **o** termina en bb". Para validar, agrupa siempre: `^(aa|bb)$`.
 - **Pruebas negativas**: incluye en los tests automáticos entradas que **deben rechazarse**. Detectan anclas y paréntesis que faltan.
+- **ReDoS**: algunas regex tardan un tiempo **exponencial** con entradas maliciosas (por ejemplo, `^(a+)+$`). Los motores **NFA** (como el de JavaScript) son vulnerables; los **DFA** no. En Node, una regex lenta **bloquea todo el servidor**. Limita la longitud **antes** de aplicar la regex.
