@@ -986,6 +986,24 @@ Algunos recomiendan permitir deserializar **solo ciertas clases**. Pero con los 
 
 > 🗒️ **Nota del curso:** la deserialización insegura fue el **n.º 8 del OWASP Top 10 de 2017** y está en el CWE Top 25 (n.º 13 en 2021 y n.º 23 en 2019): [**CWE-502**](https://cwe.mitre.org/data/definitions/502.html) (*Deserialization of Untrusted Data*). También forma parte de **A08:2021** (*Software and Data Integrity Failures*), que sigue como **A08:2025**. Puede ser más difícil de encontrar, pero una vez encontrada puede dar **control total del sistema** al atacante.
 
+## Validar formatos de datos complejos
+
+A veces un programa debe aceptar **estructuras de datos complejas** como **XML, HTML, JSON o CSV**. Técnicamente son cadenas de texto, pero tienen su propia **estructura interna**, más compleja.
+
+1. **Usa librerías diseñadas para cada formato**, siempre que estén pensadas para manejar **entrada potencialmente maliciosa** de forma segura.
+2. **Rechaza las estructuras que no sean sintácticamente válidas.**
+3. Cuando corresponda, **comprueba que cumplan el esquema** que deben seguir. Lo ideal es que la librería te deje especificar **exactamente qué aceptar** y rechace todo lo demás.
+4. Si esos mecanismos no validan del todo, **complétalos con validación adicional**.
+
+| Formato | Librería habitual en Node | Validación del esquema |
+| --- | --- | --- |
+| JSON | `JSON.parse` / `express.json()` | JSON Schema con **Ajv** (ver abajo) |
+| HTML | `sanitize-html` | Allowlist de etiquetas y atributos (ver "Usar librerías de validación") |
+| CSV | `csv-parse` | Validar cada columna de cada fila (tipos, rangos, longitudes) |
+| XML | `fast-xml-parser` | Validar los campos extraídos; ojo con las **entidades externas** |
+
+> 💡 Aunque uses librerías de confianza, **la validación sigue siendo responsabilidad tuya**. Supón siempre que los datos externos pueden estar **mal formados o ser maliciosos**, por común que sea el formato.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
