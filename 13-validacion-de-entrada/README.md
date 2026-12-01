@@ -686,6 +686,37 @@ Según [*Correctly Using Regular Expressions for Secure Input Validation*](https
 
 > Estas diferencias parecen sutiles, pero pueden **cambiar por completo** cómo funciona tu validación. Comprueba cómo interpreta tu motor las anclas, los finales de línea y las reglas de caracteres **antes de confiar en él en producción**.
 
+### Alternativas (`|`): agrúpalas siempre entre paréntesis
+
+Casi todas las implementaciones admiten **alternativas** (*branches*): `aa|bb|cc` coincide con `aa`, `bb` o `cc`. Todas las ERE y PCRE las soportan, e incluso algunas BRE si se escriben `\|` en lugar de `|`.
+
+La **prioridad** del `|` es la estándar, pero **no es la que mucha gente espera**: el `|` tiene **menos prioridad** que las anclas, así que divide **todo** el patrón en dos mitades.
+
+| Patrón | Qué significa en realidad |
+| --- | --- |
+| `^aa\|bb$` | "**empieza** por `aa`" **O** "**termina** en `bb`" |
+| `^(aa\|bb)$` | "es **exactamente** `aa` o `bb`" ✅ |
+
+| Texto | `/^aa\|bb$/` | `/^(aa\|bb)$/` |
+| --- | --- | --- |
+| `aa` | ✅ | ✅ |
+| `bb` | ✅ | ✅ |
+| `aa<script>` | ✅ **se cuela** | ❌ rechazado |
+| `<script>bb` | ✅ **se cuela** | ❌ rechazado |
+
+> 💡 Al validar, una secuencia de alternativas **sin paréntesis** es prácticamente **siempre un error**. Cada vez que uses `|`, **agrupa toda la expresión con alternativas entre paréntesis**.
+
+```js
+// ❌ Acepta "DROP TABLE; publico" porque basta con que termine en "publico"
+/^particular|publico$/
+
+// ✅ Solo "particular" o "publico", exactamente
+/^(particular|publico)$/
+
+// ✅ Igual, con grupo "no capturante" (?:...) si no necesitas el valor capturado
+/^(?:particular|publico)$/
+```
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -762,3 +793,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **Regex básicas**: letras y dígitos literales, `[...]` conjuntos, `.` cualquier carácter, `*` 0 o más, `+` 1 o más, `?` 0 o 1, `( )` grupos. Por defecto **buscan en cualquier parte**: para validar hay que **anclar** con `^` y `$`.
 - **Anclas**: para validar, el patrón debe empezar con `^` y terminar con `$`, para que coincida **toda** la entrada. En JavaScript, **sin la bandera `m`** (con `m` valen por línea) y sin `\A`/`\z` (no existen en JS).
 - **Las regex varían entre lenguajes** (BRE, ERE, PCRE): anclas, `.` y saltos de línea, Unicode, NUL y mayúsculas. JavaScript: `^...$`; Python: `^...\Z`; Ruby: `\A...\z`. **Revisa la documentación** de tu motor.
+- **Alternativas**: `^aa|bb$` significa "empieza por aa **o** termina en bb". Para validar, agrupa siempre: `^(aa|bb)$`.
