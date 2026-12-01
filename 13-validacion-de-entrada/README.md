@@ -51,6 +51,32 @@ También puede ser buena idea validarla: **incluso los usuarios de confianza se 
 
 El curso se centra en validar la entrada de **usuarios no confiables**, pero las mismas técnicas sirven para la entrada de confianza.
 
+### Primero: identifica todas las entradas
+
+1. **Identifica todas las entradas** que pueden venir de usuarios potencialmente no confiables, para poder validar cada una.
+2. Cuando sea posible, **elimina las entradas innecesarias** o haz imposible que un usuario no confiable las use. Es el principio de **reducir la superficie de ataque** de la Parte 1 ([nota 11](../11-diseno-seguro/README.md)).
+3. **Valida con cuidado** cada entrada que quede.
+
+En una API Express, las entradas no confiables están en muchos más sitios que el body:
+
+| Entrada | Dónde está |
+| --- | --- |
+| Cuerpo de la petición | `req.body` |
+| Parámetros de ruta | `req.params` (por ejemplo, el `:id` de `/cotizaciones/:id`) |
+| Query string | `req.query` |
+| Cabeceras y cookies | `req.headers`, `req.cookies` |
+| Archivos subidos | Nombre, tipo y contenido |
+| Mensajes de colas y webhooks | Lo que llega por BullMQ, RabbitMQ o un webhook externo |
+| Respuestas de APIs de terceros | También son entrada que viene de fuera |
+
+### La validación no se debe poder saltar
+
+La validación de entrada es una **comprobación de seguridad**, así que debe ser **no evitable** (ver la sección de mediación completa de la [nota 11](../11-diseno-seguro/README.md)). Solo confía en ella si se ejecuta **en un entorno de confianza**.
+
+Esto es especialmente importante con **JavaScript**: como corre en el navegador, es fácil mandar las comprobaciones al cliente y **olvidar que el atacante controla su propio navegador**.
+
+> ⚠️ Toda validación hecha en un entorno no confiable **no es de fiar**. Si tu servidor es de confianza y el cliente no, **todas las comprobaciones relevantes para la seguridad deben hacerse en el servidor**.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
