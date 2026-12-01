@@ -196,6 +196,34 @@ Muchos ecosistemas tienen formatos propios; estos formatos sirven para cualquier
 npm sbom --sbom-format cyclonedx > sbom.json
 ```
 
+## Descargar e instalar software de forma segura
+
+Si descargas e instalas una versión **comprometida** de un software reutilizado, puedes tener problemas de seguridad graves. Para reducir el riesgo, asegúrate de obtener la **versión correcta** e instalarla de forma **confiable**.
+
+### Asegúrate de tener exactamente el nombre correcto
+
+Un ataque común es el **typosquatting**: el atacante crea un paquete o un dominio con un nombre **intencionalmente parecido** al de un componente muy usado, y usa ese nombre engañoso para distribuir una versión maliciosa.
+
+> Un estudio de Ohm y otros ([2020](https://arxiv.org/abs/2005.09535)) encontró que **la mayoría de los paquetes OSS maliciosos imitan el nombre de paquetes existentes** mediante typosquatting.
+
+**Cómo detectarlo:**
+
+| Revisión | Qué buscar | Ejemplos |
+| --- | --- | --- |
+| **a. Cambios engañosos en el nombre** | Caracteres que se confunden fácilmente | Guion `-` frente a guion bajo `_`; uno `1` frente a ele minúscula `l`; cero `0` frente a O mayúscula `O`; **mayúsculas y minúsculas** (en algunos gestores son nombres distintos); **caracteres Unicode** que parecen letras normales (cirílico o griego) |
+| **b. Popularidad** | Normalmente, la versión **más popular** es la correcta | Compara **descargas** y **cuántos proyectos dependen** de cada paquete con nombre parecido. Usa un buscador, pero **ignora los resultados patrocinados**: un atacante puede pagar publicidad para su versión maliciosa |
+| **c. Fecha de publicación** | La versión **más antigua** suele ser la legítima | Un paquete "idéntico" creado hace pocos días es sospechoso |
+
+```bash
+# Antes de instalar, revisa nombre exacto, antigüedad y repositorio
+npm view express name time.created repository.url
+
+# Compara las descargas semanales con nombres parecidos (API pública de npm)
+curl -s https://api.npmjs.org/downloads/point/last-week/express
+```
+
+> Consejo práctico: copia el nombre del paquete **desde la documentación oficial** del proyecto, en lugar de escribirlo a mano o tomarlo del primer resultado del buscador.
+
 ## Historia real: typosquatting con `jeIlyfish` y `python3-dateutil` (2019)
 
 El **1 de diciembre de 2019**, el desarrollador alemán **Lukas Martini** descubrió dos librerías maliciosas en **PyPI** (el repositorio de paquetes de Python) que hacían **typosquatting** y **robaban las claves privadas SSH y GPG** de los desarrolladores que las usaban.
