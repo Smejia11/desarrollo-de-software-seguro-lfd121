@@ -284,6 +284,67 @@ Si cargas scripts desde una CDN, agrega **Subresource Integrity (SRI)**: el nave
         crossorigin="anonymous"></script>
 ```
 
+## Ataques de confusión de dependencias
+
+También hay que asegurarse de que el sistema no sea vulnerable a la **confusión de dependencias** (*dependency confusion*), también llamada ataque de **sustitución**.
+
+### Cómo funciona
+
+Afecta a sistemas que **obtienen dependencias de más de un repositorio**:
+
+1. Los desarrolladores **suponen** que un paquete (por ejemplo, `utilidades-tarifas`) vendrá de su **repositorio privado**.
+2. Pero **nada obliga explícitamente** a que se descargue de esa fuente de confianza.
+3. El atacante publica un paquete **con el mismo nombre** en otro repositorio, normalmente uno **público**.
+4. Lo hace más atractivo con un **número de versión mayor** u otros atributos, y el sistema descarga **la versión del atacante**.
+
+```mermaid
+sequenceDiagram
+    participant D as npm install
+    participant PRIV as Feed privado<br/>(Azure Artifacts)
+    participant PUB as Registro público<br/>(npmjs.org)
+    participant A as Atacante
+    A->>PUB: Publica "utilidades-tarifas" v99.0.0<br/>con código malicioso
+    D->>PRIV: ¿utilidades-tarifas?
+    PRIV-->>D: v1.4.2
+    D->>PUB: ¿utilidades-tarifas?
+    PUB-->>D: v99.0.0
+    Note over D: Elige la versión mayor:<br/>instala el paquete del atacante
+```
+
+No es teórico: estos ataques empezaron a verse de forma generalizada en **2021**. El investigador **Alex Birsan** demostró que podía colar paquetes así en empresas como Apple y Microsoft.
+
+Para profundizar:
+- [*Dependency Confusion: How I Hacked Into Apple, Microsoft and Dozens of Other Companies*](https://medium.com/@alex.birsan/dependency-confusion-4a5d60fec610), de Alex Birsan.
+- [*3 Ways to Mitigate Risk When Using Private Package Feeds*](https://web.archive.org/web/20220717015851/https://azure.microsoft.com/en-us/resources/3-ways-to-mitigate-risk-using-private-package-feeds/), de Microsoft.
+
+### Cómo prevenirla
+
+| Contramedida | Qué significa | En npm / Azure Artifacts |
+| --- | --- | --- |
+| **Un solo feed** | Si solo hay una fuente, no hay confusión posible | Apuntar npm solo a tu feed de Azure Artifacts y usar sus **upstream sources** para traer los paquetes públicos a través de él |
+| **Alcances controlados** (*controlled scopes*) | Declarar, para cada paquete, de **dónde** debe obtenerse | Usar un **scope** (`@miempresa/...`) para los paquetes internos y mapearlo en `.npmrc` al feed privado |
+| **Priorizar feeds** | Consultar siempre primero los más confiables; los menos confiables solo si los primeros dicen expresamente que el paquete no existe, y **sin que nunca lo sobrescriban** | Configurar el feed para que los paquetes internos no se puedan reemplazar desde el upstream público |
+| **Verificación en el cliente** | **Fijar versiones** (*pinning*) verificando el **hash** del paquete, o comprobar la **integridad**: que lo descargado sea idéntico a lo que se obtuvo la primera vez | `package-lock.json` guarda el `integrity` (hash) de cada paquete; `npm ci` lo verifica |
+
+```ini
+# .npmrc — los paquetes @miempresa SIEMPRE vienen del feed privado
+@miempresa:registry=https://pkgs.dev.azure.com/miorg/_packaging/mi-feed/npm/registry/
+always-auth=true
+```
+
+```jsonc
+// package-lock.json — cada dependencia queda fijada con su hash
+"node_modules/@miempresa/utilidades-tarifas": {
+  "version": "1.4.2",
+  "resolved": "https://pkgs.dev.azure.com/miorg/_packaging/mi-feed/npm/registry/...",
+  "integrity": "sha512-..."    // npm ci falla si el paquete descargado no coincide
+}
+```
+
+> Reutilizar software de forma segura es saber **exactamente qué instalas, de dónde viene y cómo verificar su integridad**. Revisar nombres, usar fuentes confiables, verificar firmas y fijar versiones reduce el riesgo en toda la cadena de suministro.
+
+> 🗒️ **Nota del curso:** la confusión de dependencias es un caso especial de **CWE-427** (*Uncontrolled Search Path Element*), n.º 34 del CWE Top 25 de 2021. Depender de plugins, librerías o módulos de fuentes no confiables, o de CDN poco fiables, entra en **A08:2021** del OWASP Top 10, *Software and Data Integrity Failures* (en el Top 10:2025 sigue como **A08:2025**).
+
 ## Historia real: typosquatting con `jeIlyfish` y `python3-dateutil` (2019)
 
 El **1 de diciembre de 2019**, el desarrollador alemán **Lukas Martini** descubrió dos librerías maliciosas en **PyPI** (el repositorio de paquetes de Python) que hacían **typosquatting** y **robaban las claves privadas SSH y GPG** de los desarrolladores que las usaban.
@@ -309,3 +370,4 @@ PyPI eliminó ambas librerías **el mismo día** en que se le avisó (fuente: Ca
 - **Typosquatting**: revisa caracteres confusos (`-`/`_`, `1`/`l`, `0`/`O`, Unicode), popularidad (sin fiarte de los anuncios) y antigüedad del paquete.
 - Descarga **del sitio oficial y por `https`**, considera **esperar unos días** antes de instalar, **verifica firmas** (sigstore, `npm audit signatures`) y evita el **pipe-to-shell** salvo en entornos aislados y desechables.
 - Depender de **recursos externos en tiempo de ejecución** te ata a su disponibilidad: usa proveedores reputados y **SRI**.
+- **Confusión de dependencias**: el atacante publica en un registro público un paquete con el mismo nombre que uno interno y una versión mayor. Prevención: **un solo feed**, **scopes** (`@miempresa`) mapeados al feed privado, **priorizar feeds** y **lockfile con hashes** (`npm ci`). **CWE-427**, **OWASP A08**.
