@@ -1335,6 +1335,55 @@ async function login(email, password) {
 
 > 🗒️ **Nota del curso:** *Identification and Authentication Failures* fue el **n.º 7 del OWASP Top 10 de 2021** (en 2025, **A07:2025 Authentication Failures**). *Broken Authentication* fue el **n.º 2 en 2017**. En el CWE Top 25: **autenticación incorrecta**, [CWE-287](https://cwe.mitre.org/data/definitions/287.html) (n.º 13 en 2019, n.º 14 en 2021), y **falta de autenticación en una función crítica**, [CWE-306](https://cwe.mitre.org/data/definitions/306.html) (n.º 11 en 2021, n.º 36 en 2019).
 
+### Verificar la autenticación y la autorización
+
+Las herramientas de verificación (Parte 3 del curso) encuentran algunos problemas, pero suelen ser **menos eficaces con la autenticación y la autorización**, porque no tienen suficiente información para saber **qué es aceptable y qué no**.
+
+Ayuda tener **tests que comprueben que las peticiones no autorizadas se rechazan**, pero lo más fiable es asegurarse de que:
+
+1. **Cada camino de entrada** está autenticado y autorizado donde corresponde.
+2. La implementación es **consistente y fácil de revisar**, para que un revisor humano confirme rápido que **no falta ninguna**.
+
+```js
+// Jest + Supertest: TODAS las rutas protegidas rechazan peticiones sin token o con el token de otro usuario
+const rutasProtegidas = [
+  ['get',    '/polizas'],
+  ['get',    '/polizas/123'],
+  ['post',   '/cotizaciones'],
+  ['delete', '/polizas/123'],
+];
+
+describe.each(rutasProtegidas)('%s %s', (metodo, ruta) => {
+  test('sin token → 401', async () => {
+    const res = await request(app)[metodo](ruta);
+    expect(res.status).toBe(401);
+  });
+});
+
+test('un usuario no puede ver la póliza de otro → 404', async () => {
+  const res = await request(app)
+    .get(`/polizas/${polizaDeBob.id}`)
+    .set('Authorization', `Bearer ${tokenDeAlice}`);
+  expect(res.status).toBe(404);
+});
+```
+
+> Mantén la lista de rutas **junto a la definición del router** (o genérala a partir de él): así, una ruta nueva sin protección hace **fallar** el test.
+
+### Historia real: Target (2013)
+
+| | |
+| --- | --- |
+| **Qué pasó** | La red de la empresa Target fue vulnerada |
+| **Qué se robó** | **40 millones** de números de tarjetas de crédito y débito, y **70 millones** de registros de datos personales |
+| **Costo** | Difícil de calcular; solo las cooperativas de crédito gastaron **más de 200 millones de dólares** en reemitir tarjetas |
+| **Cómo entraron** | Probablemente por un **proveedor externo de climatización** (HVAC): los atacantes usaron **sus credenciales comprometidas** para entrar en la red de Target |
+| **Por qué llegaron tan lejos** | La **segmentación** entre las redes no sensibles y las sensibles dentro de Target era **débil** |
+
+Fuente: [*Breaking the Target: An Analysis of Target Data Breach and Lessons Learned*](https://arxiv.org/pdf/1701.04940), de Xiaokui Shu, Andrew Ciambrone y Danfeng Yao (2017).
+
+> **Lecciones:** las credenciales de un tercero solo deberían dar acceso a **lo mínimo** (mínimo privilegio), y las redes sensibles deben estar **separadas** de las demás (mínimo mecanismo común). Autenticar al proveedor no basta: también hay que **autorizar** y **limitar** a qué puede llegar.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -1421,3 +1470,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **Subidas de archivos**: allowlist de tipos y extensiones, nombres solo alfanuméricos (nada de `/` ni `\`), y comprobar el **contenido real** (bytes mágicos), no solo la extensión o el MIME declarado. Genera tú el nombre y guarda fuera de la carpeta pública. **CWE-434**.
 - **Superficie de ataque** = que el atacante no pueda llegar a la mayoría de las interfaces. **Autoriza cada petición**, temprano y de forma que no se pueda saltar (controlador **y** modelo). **CWE-862/863**, **OWASP A01**.
 - **I&A**: usa servicios reconocidos, valida la identidad antes de usarla, responde siempre **"login fallido"** sin revelar si el usuario existe (ni por el mensaje ni por el tiempo), soporta **MFA**, permite **gestores de contraseñas**, pide la contraseña actual al cambiarla y **avisa** de los cambios. **CWE-287/306**.
+- Las herramientas detectan mal los fallos de autorización: **prueba que todas las rutas rechacen lo no autorizado** y mantén la implementación **revisable**. **Target (2013)**: entraron con credenciales de un proveedor y llegaron lejos por una **segmentación débil**.
