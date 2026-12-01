@@ -152,6 +152,12 @@ Pero **no garantizan** encontrar todos los problemas: primero **implementa la va
 
 > 🗒️ **Nota del curso:** la validación de entrada incorrecta es tan común que está en el CWE Top 25 (n.º 3 en 2019 y n.º 4 en 2021): [**CWE-20**](https://cwe.mitre.org/data/definitions/20.html) (*Improper Input Validation*).
 
+## Validación según el tipo de dato
+
+La validación puede tomar muchas formas, pero el objetivo es siempre el mismo: **comprobar cada dato contra lo esperado y rechazar todo lo que no lo sea**.
+
+¿Cómo se hace una validación con allowlist (un patrón lo más estrecho posible)? **En cada entrada**, y **lo que se comprueba depende del tipo de dato**: un número, un texto, una fecha o un JSON tienen reglas distintas, pero **todas las entradas se validan**.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
