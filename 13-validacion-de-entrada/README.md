@@ -1665,6 +1665,63 @@ Pero si se trata la disponibilidad como un problema de **gestión de riesgos** (
 
 > La disponibilidad consiste en **gestionar el riesgo**, no en eliminarlo: haz que los ataques sean **más difíciles, más arriesgados y más caros** para el atacante.
 
+### Apalancamiento (*leverage*)
+
+Un concepto útil para pensar en la disponibilidad es el **apalancamiento**. Según Jacob Kaplan-Moss ([*Not all attacks are equal*](https://jacobian.org/2020/sep/11/analyzing-dos-vulnerabilities/), 2020): una vulnerabilidad de DoS tiene **apalancamiento alto** si el atacante puede consumir **muchos recursos de tu servidor** con **muy pocos recursos propios**. A mayor apalancamiento, mayor riesgo y más motivos para **atacar el problema directamente**; con poco apalancamiento, es más razonable **aceptar el riesgo** o apoyarse en otras mitigaciones.
+
+> Revisa cada tipo de entrada: **¿puede un atacante enviar muy poca entrada y consumir muchos recursos?** Esas entradas pequeñas y fáciles de amplificar son las de **mayor riesgo para la disponibilidad**.
+
+| Recurso | Cómo se agota | Ejemplo | Mitigación en Node.js |
+| --- | --- | --- | --- |
+| **Ancho de banda** | Una entrada produce una salida **desproporcionadamente grande** | `GET /polizas?limit=1000000` | **Paginación** con un máximo fijo |
+| **CPU** | Una entrada provoca **mucho cálculo** | **ReDoS** (visto antes), o pedir un hash lento miles de veces | Regex seguras, límite de longitud, rate limiting en el login |
+| **Almacenamiento / memoria** | Un archivo comprimido se **expande enormemente** al descomprimirlo | **Bomba de descompresión** (ver abajo) | `zlib` con `maxOutputLength` |
+| **Límites de concurrencia** | Una entrada **ralentiza** un hilo o proceso hasta llegar al máximo de hilos, procesos o **conexiones a la base de datos** | Consultas lentas que ocupan todo el pool de conexiones | Timeouts en peticiones y consultas (`maxTimeMS` en MongoDB) |
+
+### Autenticación primero
+
+Estos riesgos se reducen con **autenticación**, porque el atacante tiene que **revelar algo sobre sí mismo**. En general:
+
+1. **Elimina primero** los riesgos de amplificación **sin autenticar**.
+2. Para el resto, considera **exigir autenticación**.
+
+### Paginación
+
+Una solución parcial al consumo de ancho de banda: en vez de devolver un resultado enorme, devolver **resultados pequeños** cada vez. Así el atacante tiene que hacer **muchas peticiones**.
+
+```js
+// Paginación con un máximo que el cliente NO puede superar
+app.get('/polizas', authenticate, async (req, res) => {
+  const limite = Math.min(parseEnteroEnRango(req.query.limit ?? '20', 1, 100) ?? 20, 100);
+  const pagina = parseEnteroEnRango(req.query.page ?? '1', 1, 10_000) ?? 1;
+
+  const polizas = await Poliza.find({ tomadorId: req.user.id })
+    .skip((pagina - 1) * limite)
+    .limit(limite)
+    .maxTimeMS(2000);                          // la consulta no puede ocupar una conexión más de 2 s
+
+  res.json({ pagina, limite, polizas });
+});
+```
+
+### Bombas de descompresión (probado)
+
+Un archivo pequeño puede expandirse enormemente. En la prueba, **100 MB de ceros** quedaron en **99,6 KB** comprimidos: un factor de **más de 1000x**. Sin límite, ese archivo se traga 100 MB de memoria; con miles de peticiones, el servidor cae.
+
+```js
+const zlib = require('node:zlib');
+
+// ✅ Límite de salida al descomprimir
+zlib.gunzipSync(archivoSubido, { maxOutputLength: 10 * 1024 * 1024 });   // máx. 10 MB
+// Con la bomba de prueba: lanza ERR_BUFFER_TOO_LARGE en vez de reservar 100 MB
+```
+
+### Repartir la carga
+
+Si no se pueden eliminar las entradas con mucha amplificación, **reparte la carga**. Por ejemplo, para distribuir **archivos grandes**, usa una **CDN** (*Content Delivery Network*), torrent o algo similar. Muchas webs usan CDN para que peticiones simples con respuestas grandes **no saturen sus servidores** (en Azure: Azure Front Door o Azure CDN delante de Blob Storage).
+
+> Combina medidas pequeñas como **autenticación, paginación y distribución**: juntas hacen que los ataques a gran escala sean **mucho menos eficaces**.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -1756,3 +1813,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **Variables de entorno**: en programas **setuid/setgid** pueden venir del atacante. Mejor no escribirlos; si hace falta, **borra todo el entorno** y fija solo una **allowlist**. En Node, al lanzar procesos hijos, pasa un `env` mínimo (cuidado con `NODE_OPTIONS`). **CWE-426**.
 - **Arranque seguro**: seguro por defecto (sin configuración, **denegar**), **ejemplos seguros** (la gente copia y pega), configuración solo de **fuentes confiables**, y **comprobaciones al arrancar** (secretos presentes, permisos de archivos, HTTPS) que **detienen** la aplicación si fallan.
 - Si hay que **desactivar una medida de seguridad**: que sea excepcional, **avisa, documenta y registra** al arrancar cómo reactivarla. Confía solo en **fuentes de configuración** confiables, y no confíes en el *secure boot* de un dispositivo que controla físicamente el atacante. **OWASP A02 (2025)**, **CWE-276**.
+- **Disponibilidad**: es gestión de riesgos. Busca entradas con **apalancamiento alto** (poca entrada, muchos recursos): ancho de banda, CPU, almacenamiento y concurrencia. Mitiga con **autenticación**, **paginación con máximo**, **límites de descompresión** y **CDN**.
