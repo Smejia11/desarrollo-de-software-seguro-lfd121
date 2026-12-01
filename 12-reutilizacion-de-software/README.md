@@ -366,6 +366,60 @@ npm audit fix         # aplica las correcciones compatibles
 
 > Actualizar el software reutilizado **no es una tarea de una sola vez**: es una responsabilidad continua que depende de buenas herramientas, de la colaboración con los proyectos originales y de una vigilancia constante.
 
+## Evitar y reemplazar interfaces obsoletas
+
+No solo hay que actualizar los componentes, sino también **cómo los usas**.
+
+Al actualizarse, los componentes a veces reemplazan una interfaz **obsoleta** (*deprecated*) por una nueva o mejorada. Cuando sea práctico, **evita o reemplaza** el uso de interfaces obsoletas, porque:
+
+- A veces una interfaz es obsoleta **por una vulnerabilidad de seguridad**.
+- Las interfaces obsoletas **suelen eliminarse con el tiempo**. Si sigues usándolas, puede que **no puedas actualizar rápido** cuando aparezca una vulnerabilidad.
+
+> Seguir usando interfaces obsoletas puede exponer el sistema a vulnerabilidades y hace más difícil aplicar actualizaciones cuando surgen problemas.
+
+### Ejemplos reales en Node.js
+
+| Obsoleto | Reemplazo | Motivo |
+| --- | --- | --- |
+| `new Buffer(n)` | `Buffer.alloc(n)` / `Buffer.from(...)` | Podía devolver **memoria sin inicializar**, con restos de datos sensibles de otras partes del proceso |
+| `crypto.createCipher()` | `crypto.createCipheriv()` | Derivaba la clave de forma débil y **sin vector de inicialización** propio |
+| `url.parse()` | `new URL()` (API WHATWG) | Su análisis de URLs no estándar ha causado **problemas de seguridad**; la API WHATWG es la estándar |
+
+```js
+// ❌ Obsoleto
+const buf = new Buffer(16);
+const { hostname } = url.parse(entrada);
+
+// ✅ Interfaces actuales
+const buf = Buffer.alloc(16);              // memoria inicializada en ceros
+const { hostname } = new URL(entrada);     // análisis estándar; lanza error si la URL no es válida
+```
+
+```bash
+# Haz visibles los avisos de obsolescencia (y que fallen en CI si quieres ser estricto)
+node --pending-deprecation server.js
+node --throw-deprecation server.js
+```
+
+### Si eres tú quien declara obsoleta una interfaz
+
+⚠️ Si otras personas usan tu interfaz, ofrece un **periodo de transición largo** en el que **convivan la interfaz vieja y la nueva**:
+
+- Algunos proyectos **no pueden migrar fácilmente** y les lleva tiempo.
+- **Forzar una actualización rápida suele salir mal**: los usuarios rechazan o retrasan tus actualizaciones, lo que puede causar **problemas de seguridad a largo plazo**.
+
+```js
+// Ejemplo: API con dos versiones conviviendo durante la transición
+app.use('/api/v1', rutasV1);   // obsoleta: sigue funcionando, avisa con un header
+app.use('/api/v2', rutasV2);   // la nueva
+
+rutasV1.use((req, res, next) => {
+  res.set('Deprecation', 'true');
+  res.set('Sunset', 'Wed, 30 Jun 2027 23:59:59 GMT');   // fecha prevista de retiro
+  next();
+});
+```
+
 ## Historia real: Equifax (2017)
 
 | Fecha | Qué pasó |
@@ -411,3 +465,4 @@ PyPI eliminó ambas librerías **el mismo día** en que se le avisó (fuente: Ca
 - **Confusión de dependencias**: el atacante publica en un registro público un paquete con el mismo nombre que uno interno y una versión mayor. Prevención: **un solo feed**, **scopes** (`@miempresa`) mapeados al feed privado, **priorizar feeds** y **lockfile con hashes** (`npm ci`). **CWE-427**, **OWASP A08**.
 - **Actualizar es continuo**: rastrea versiones (lockfile en Git), usa solo interfaces documentadas, **evita forks locales** (contribuye upstream), mantente **relativamente al día** y **vigila vulnerabilidades** (SCA).
 - **Equifax (2017)**: el parche de Apache Struts existía y lo avisaron, pero no actualizaron en más de dos meses → unos 145 millones de afectados.
+- **Interfaces obsoletas**: reemplázalas (a veces son obsoletas por seguridad y luego se eliminan). Si declaras obsoleta una interfaz tuya, da un **periodo de transición largo** con la vieja y la nueva conviviendo.
