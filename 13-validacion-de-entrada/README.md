@@ -77,6 +77,35 @@ Esto es especialmente importante con **JavaScript**: como corre en el navegador,
 
 > ⚠️ Toda validación hecha en un entorno no confiable **no es de fiar**. Si tu servidor es de confianza y el cliente no, **todas las comprobaciones relevantes para la seguridad deben hacerse en el servidor**.
 
+## Allowlist vs denylist
+
+El objetivo de validar es **aceptar solo datos con el formato correcto y esperado**. Define qué es legal **de la forma más estrecha razonable** y **rechaza todo lo que no encaje**.
+
+| | **Allowlist** (lista de permitidos) | **Denylist** (lista de prohibidos) |
+| --- | --- | --- |
+| **Qué hace** | Define **qué es legal** y, por implicación, **rechaza todo lo demás** | Intenta identificar **qué es ilegal** y rechazar solo esos casos |
+| **Sinónimos** | *Goodlisting*, *whitelisting* (nombre histórico) | *Badlisting*, *blacklisting* (nombre histórico) |
+| **Si se te olvida un caso** | Rechazas algo válido: recibes un **reporte de bug** y el software **falla de forma segura** | Aceptas algo malicioso: **una oportunidad para el atacante** |
+| **Dificultad** | Suele ser **mucho más fácil** decir qué se permite | Es muy difícil enumerar **todo** lo malo |
+| **Veredicto** | ✅ **Úsalo** | ❌ Normalmente es un **error**: lleva a vulnerabilidades |
+
+> Solo en casos **raros**, cuando puedes estar **absolutamente seguro** de haber listado todas las entradas malas posibles, una denylist es aceptable. En general, **da problemas**.
+
+```js
+// ❌ Denylist: intenta bloquear lo "peligroso"… y siempre se escapa algo
+function nombreValido(nombre) {
+  return !nombre.includes('<script>') && !nombre.includes("'") && !nombre.includes('--');
+  // ¿Y "<SCRIPT>", "<img onerror=...>", "<script", ...?
+}
+
+// ✅ Allowlist: define exactamente qué se acepta; todo lo demás se rechaza
+function nombreValido(nombre) {
+  return /^[\p{L} '-]{1,100}$/u.test(nombre);   // solo letras, espacios, apóstrofo y guion; de 1 a 100 caracteres
+}
+```
+
+> 🗒️ **Nota del curso:** la validación de entrada incorrecta es tan común que está en el CWE Top 25 (n.º 3 en 2019 y n.º 4 en 2021): [**CWE-20**](https://cwe.mitre.org/data/definitions/20.html) (*Improper Input Validation*).
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -140,3 +169,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - JSON **no permite entidades externas ni expresiones ejecutables**: es seguro por defecto.
 - Sintaxis válida ≠ datos válidos: usa **JSON Schema** para exigir campos, tipos y restricciones de valores.
 - En Node, valida con **Ajv** (o el esquema de tu framework) y usa `additionalProperties: false` para rechazar campos inesperados.
+- **Allowlist, no denylist**: define qué es legal (lo más estrecho razonable) y rechaza todo lo demás. Si olvidas un caso, el fallo es seguro. **CWE-20**.
