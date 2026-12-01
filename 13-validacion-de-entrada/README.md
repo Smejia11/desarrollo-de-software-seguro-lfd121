@@ -473,6 +473,73 @@ tieneBidi('factura‮txt.exe');         // true → se mostraría como "facturae
 
 > Contrarrestar la suplantación visual en general es **muy difícil**. Normalizar y usar fuentes que distingan bien los caracteres **no siempre basta**, pero a veces ayuda mucho. Para identificadores críticos (usuarios, dominios, nombres de archivo), lo más seguro es una **allowlist estrecha**: por ejemplo, solo `[a-z0-9_]`.
 
+## Validar texto
+
+Con lo visto sobre el texto, ya se puede validar. En casi todos los casos, el texto de una fuente no confiable necesita **al menos dos comprobaciones**:
+
+| # | Comprobación | Detalle |
+| --- | --- | --- |
+| **1** | **Validar la codificación** | Salvo que haya una razón para otra cosa, usa **UTF-8**: soporta los alfabetos de prácticamente cualquier idioma, es compatible con ASCII y está ampliamente soportado. Pero **no toda secuencia de bytes es UTF-8 válido**, y muchas vulnerabilidades vienen de sistemas que aceptaron secuencias inválidas de un atacante. **Es extremadamente importante validarlo** |
+| **2** | **Comprobar la longitud** | Si hay mínimo y máximo, que la entrada esté dentro. Muchos sistemas ponen un **máximo** simplemente para que el atacante no pueda enviar cantidades absurdas de datos |
+
+```js
+// Las dos comprobaciones básicas (probado)
+function validarTexto(bytes, { min = 1, max = 100 } = {}) {
+  let texto;
+  try {
+    texto = new TextDecoder('utf-8', { fatal: true }).decode(bytes);   // 1. UTF-8 válido
+  } catch {
+    return null;
+  }
+  const largo = [...texto].length;          // 2. longitud en caracteres reales (no unidades de 16 bits)
+  if (largo < min || largo > max) return null;
+  return texto;
+}
+
+validarTexto(Buffer.from('Santiago Mejía Oquendo'));   // 'Santiago Mejía Oquendo'
+validarTexto(Buffer.from([0x48, 0x69, 0xff]));         // null (UTF-8 inválido)
+validarTexto(Buffer.from(''));                          // null (muy corto)
+```
+
+> En Express, `express.json()` ya decodifica el cuerpo como UTF-8. Aun así, limita el tamaño (`express.json({ limit: '10kb' })`) y valida la longitud de cada campo.
+
+### El caso difícil: nombres de personas
+
+A veces es muy difícil comprobar mucho más. Los **nombres de personas** son especialmente complicados si hay que admitir nombres de cualquier cultura:
+
+- ¿Va primero el **nombre** o el **apellido**?
+- En algunas culturas **no hay apellido**, o no hay nombre de pila.
+- Los nombres pueden tener **espacios**, incluso dentro de un solo nombre o apellido (como "María José" o "de la Cruz").
+- No hay garantía de que usen solo caracteres latinos o chinos.
+
+Más ejemplos en [*Falsehoods Programmers Believe About Names - With Examples*](https://shinesolutions.com/2018/01/08/falsehoods-programmers-believe-about-names-with-examples/), de Tony Rogers (2018).
+
+> Para nombres, suele bastar con **UTF-8 válido + longitud razonable + sin caracteres de control**. Una regla demasiado estricta (por ejemplo, `[A-Za-z]`) rechaza a personas reales: recuerda que rechaza "Mejía".
+
+### Reglas adicionales
+
+Muchas veces el texto debe cumplir **reglas propias**, que dependen de cada campo.
+
+**Caso simple: una lista corta de valores permitidos.** Guarda los valores permitidos (por ejemplo, en un `Set`) y comprueba que la entrada sea uno de ellos.
+
+```js
+const ESTADOS = new Set(['borrador', 'emitida', 'anulada']);
+ESTADOS.has(req.body.estado);   // true solo si es exactamente uno de los permitidos
+```
+
+**El resto:** entradas con reglas que no son una simple lista:
+
+| Tipo de dato | Ejemplo |
+| --- | --- |
+| Fechas | `2026-12-01` |
+| Horas | `10:42` |
+| Referencias de producto | `PRD-00123` |
+| Teléfonos | `+57 300 123 4567` |
+| Ubicaciones | Códigos postales, direcciones |
+| Y muchos más | Placas de vehículo, números de póliza… |
+
+Hace falta una forma sencilla de **describir esas reglas**, y la herramienta habitual son las **expresiones regulares**.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -545,3 +612,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - El **locale** cambia la **ordenación**, qué es una **letra** (`A-Za-z` no incluye la ñ) y las **mayúsculas/minúsculas**. Caso clásico: la **i turca** (`'I'.toLocaleLowerCase('tr') === 'ı'`). Para comparar ignorando mayúsculas, **indica el locale** explícitamente.
 - Textos que **se ven iguales** pueden ser cadenas distintas (`n` + tilde vs `ñ`). **Normaliza** (NFC, NFD, NFKC o NFKD) y usa **siempre la misma forma** antes de comparar o guardar.
 - **Suplantación visual**: cadenas distintas que se ven iguales (`paypa1`, `а` cirílica, ómicron griega, marcas bidireccionales). La normalización no lo resuelve todo; para identificadores críticos, usa una **allowlist estrecha** y detecta la mezcla de alfabetos y los caracteres bidi.
+- **Validar texto**, como mínimo: **UTF-8 válido** + **longitud** dentro de límites. Los **nombres** de personas son difíciles: no seas demasiado estricto. Para listas cortas, usa un **conjunto de valores permitidos**; para el resto, **expresiones regulares**.
