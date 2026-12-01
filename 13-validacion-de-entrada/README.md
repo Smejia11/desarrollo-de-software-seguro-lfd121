@@ -804,6 +804,63 @@ app.get('/buscar', (req, res) => {
 app.get('/buscar', query('q').isLength({ max: 80 }).matches(/^a+$/), handler);
 ```
 
+### Retroceso catastrófico
+
+El peor caso aparece cuando un patrón cumple dos condiciones (según OWASP):
+
+1. Usa **repetición** (`+` o `*`) sobre **subexpresiones complejas**, y
+2. Dentro de esas subexpresiones repetidas hay **más repeticiones** o expresiones que coinciden con un **sufijo** de otra coincidencia.
+
+**Ejemplo:** `^(a+)+$` con la entrada `aaaaX`. El motor NFA empareja la primera `a`, pero con la siguiente tiene dos opciones: ¿aplica el `+` **interior** o el **exterior**? La mayoría prueba primero el interior y retrocede cuando falla. En el peor caso **prueba todas las combinaciones**:
+
+| Entrada | Caminos que prueba (todos fallan por la `X`) |
+| --- | --- |
+| `aaaaX` (4 `a`) | 16 |
+| 16 `a` + `X` | 65 536 |
+| 80 `a` + `X` | Tantos que provoca una **denegación de servicio** |
+
+Cada `a` adicional **duplica** los caminos. A estos patrones se les llama **regex vulnerables** o, en la industria, ***evil regexes*** (no porque las escriba un atacante, sino porque su peor caso es "malvado"). El fenómeno se llama **retroceso catastrófico** (*catastrophic backtracking*).
+
+### Cómo evitar el ReDoS
+
+| Solución | Detalle | En Node.js |
+| --- | --- | --- |
+| **Usar un motor DFA** | No es vulnerable. Pero suele ser menos capaz y más difícil de instalar, así que **se usa poco** | El paquete **`re2`** de npm; o el motor lineal experimental de V8 (`--enable-experimental-regexp-engine` y la bandera `l`) |
+| **Modificar la regex** (lo habitual) | Desconfía de cualquier grupo `(...)` que tenga alternativas o termine en repetición **y además se repita**. Reescríbelo para que el siguiente carácter decida sin ambigüedad si la repetición continúa: `^(a+)+$` → `^a+$`. Usa **cuantificadores posesivos** o **grupos atómicos** si tu motor los tiene. Evita la repetición **ilimitada** (`{0,5}` en vez de `*`) | JavaScript no tiene cuantificadores posesivos ni grupos atómicos: reescribe el patrón. Herramientas como `eslint-plugin-regexp` o `safe-regex` detectan patrones peligrosos |
+| **Limitar la longitud** | **Comprueba la longitud primero.** Si la entrada es corta, el crecimiento exponencial termina siendo un tiempo total pequeño | `isLength({ max: 80 })` **antes** de `.matches(...)` |
+| **Poner un timeout** | A la regex (si se puede) o a toda la aplicación. Ruby 3.2 tiene `Regexp.timeout`; .NET, `MatchTimeout` | `RegExp` **no tiene timeout**; se puede envolver con `vm` (ver abajo) |
+| **No ejecutar regex de atacantes** | Una regex es, en general, **un programa**. Que el atacante ejecute su propia regex en su máquina no importa, pero **no ejecutes en tu sistema regex que te mande él** | Nunca hagas `new RegExp(req.query.patron)` |
+
+#### Timeout para regex en Node.js (probado)
+
+```js
+const vm = require('node:vm');
+
+// Ejecuta re.test(texto) con un límite de tiempo; si se pasa, lo corta
+function testConTimeout(patron, texto, ms = 50) {
+  try {
+    return vm.runInNewContext('re.test(texto)', { re: patron, texto }, { timeout: ms });
+  } catch (e) {
+    if (e.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT') return false;   // se trata como entrada inválida
+    throw e;
+  }
+}
+
+testConTimeout(/^(a+)+$/, 'a'.repeat(40) + '!');           // false, cortado a los ~50 ms (sin timeout: horas)
+testConTimeout(/^[A-Z]{2}-[0-9]+-[0-9]+$/, 'AX-794-7');    // true, ~1 ms
+```
+
+> `vm` se usa aquí **solo para el timeout**, con un patrón escrito por ti. **No es un sandbox de seguridad**: no sirve para ejecutar código de terceros.
+
+### Contexto: no todo reporte de ReDoS es una vulnerabilidad real
+
+- ReDoS **solo** es una vulnerabilidad real cuando la regex corre en un **sistema de confianza** y procesa **entrada no confiable**.
+- Muchas herramientas detectan regex vulnerables pero **no comprueban si la entrada es no confiable**, así que pueden **inundar** a los desarrolladores con supuestas "vulnerabilidades" que no lo son.
+- Medidas como el **tamaño máximo** y los **timeouts** pueden eliminar el impacto en la práctica.
+- Incluso cuando es real, ReDoS suele causar **solo denegación de servicio**, no pérdida de **confidencialidad** ni de **integridad**: a menudo es **menos grave** o no es realmente explotable.
+
+> 💡 Si te llegan muchos reportes de ReDoS, **comprueba que la regex procese entrada no confiable** antes de tratarlos como críticos (ver *"ReDoS 'vulnerabilities' and misaligned incentives"*, de Enosuchblog).
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -883,3 +940,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **Alternativas**: `^aa|bb$` significa "empieza por aa **o** termina en bb". Para validar, agrupa siempre: `^(aa|bb)$`.
 - **Pruebas negativas**: incluye en los tests automáticos entradas que **deben rechazarse**. Detectan anclas y paréntesis que faltan.
 - **ReDoS**: algunas regex tardan un tiempo **exponencial** con entradas maliciosas (por ejemplo, `^(a+)+$`). Los motores **NFA** (como el de JavaScript) son vulnerables; los **DFA** no. En Node, una regex lenta **bloquea todo el servidor**. Limita la longitud **antes** de aplicar la regex.
+- **Evitar ReDoS**: reescribir el patrón sin cuantificadores anidados, **limitar la longitud** antes, motor DFA (`re2`), **timeout** (en Node, con `vm`) y no ejecutar regex de atacantes. ReDoS solo es real si procesa **entrada no confiable**.
