@@ -1230,6 +1230,57 @@ function validarArchivo({ nombreOriginal, mimeDeclarado, buffer }, { maxBytes = 
 
 > 🗒️ **Nota del curso:** las subidas sin restricción son tan comunes que fueron el **n.º 16 del CWE Top 25 de 2019**: [**CWE-434**](https://cwe.mitre.org/data/definitions/434.html) (*Unrestricted Upload of File with Dangerous Type*).
 
+## Reducir la superficie de ataque y autorizar cada petición
+
+En el capítulo de diseño (Parte 1) se vio la importancia de **reducir la superficie de ataque**: las interfaces a las que puede llegar un atacante. Ojo con lo que significa:
+
+| ❌ No significa | ✅ Significa |
+| --- | --- |
+| "Limitar las interfaces que **pretendes** que usen los usuarios" | Diseñar la implementación para que el atacante **no pueda acceder** a la mayoría de las interfaces, y **proteger con cuidado** las que sí son accesibles |
+
+Aun con una superficie reducida, el atacante seguirá intentando peticiones. Hay que asegurarse de que **cada petición esté autorizada** antes de atenderla. La **autorización** decide si una petición está **permitida para ese usuario o programa**.
+
+### Comprobaciones de autorización: consistentes y tempranas
+
+| Regla | En la práctica |
+| --- | --- |
+| **Que no se puedan saltar** | Aplicarlas por defecto a todo el router, no ruta por ruta (mediación completa, [nota 11](../11-diseno-seguro/README.md)) |
+| **En arquitecturas tipo MVC**, en la entrada del **controlador** y/o en la capa del **modelo** | Middleware o *guard* al entrar, **y** consultas que filtran por dueño en el modelo |
+| **Guardar los datos de forma que solo las peticiones autorizadas puedan tener éxito** | Que la propia consulta incluya al dueño: aunque se olvide un `if`, no devuelve datos ajenos |
+| **Que un humano pueda ver fácilmente** que cada petición se autoriza | Comprobarlo **lo antes posible** en el flujo: es más rápido de revisar y es más probable que esté bien |
+
+```js
+// Express: autorización temprana (controlador) + datos que solo devuelven lo autorizado (modelo)
+const router = express.Router();
+router.use(authenticate);                          // ¿quién eres?
+
+router.get('/polizas/:id',
+  requierePermiso('polizas:leer'),                 // ¿puedes hacer esto? (controlador)
+  async (req, res) => {
+    const poliza = await Poliza.findOne({
+      _id: req.params.id,
+      tomadorId: req.user.id,                      // (modelo) solo si es tuya
+    });
+    if (!poliza) return res.sendStatus(404);
+    res.json(poliza);
+  });
+```
+
+```ts
+// NestJS: el mismo patrón con un guard global (se aplica a todo por defecto)
+app.useGlobalGuards(new AuthGuard(), new PermisosGuard(reflector));
+
+@Get(':id')
+@Permisos('polizas:leer')
+obtener(@Param('id') id: string, @Usuario() user: UsuarioActual) {
+  return this.polizas.buscarDelTomador(id, user.id);   // el repositorio filtra por dueño
+}
+```
+
+> Esta es la vulnerabilidad que explotaste en el **lab SecureBank** (IDOR): el servidor devolvía la cuenta por su `id` **sin comprobar** que fuera del usuario de la sesión.
+
+> 🗒️ **Nota del curso:** la autorización inadecuada es tan común que *Broken Access Control* fue el **n.º 5 del OWASP Top 10 de 2017** y el **n.º 1 en 2021** (y sigue siendo **A01:2025**). En el CWE Top 25: **autorización incorrecta**, [CWE-863](https://cwe.mitre.org/data/definitions/863.html) (n.º 38 en 2021, n.º 33 en 2019), y **autorización ausente**, [CWE-862](https://cwe.mitre.org/data/definitions/862.html) (n.º 18 en 2021, n.º 34 en 2019).
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -1314,3 +1365,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **XML**: verifica como mínimo que esté **bien formado**, y si puedes, que sea **válido** según un esquema que **elijas tú**. Desactiva las **entidades externas (XXE)**, que permiten leer archivos y hacer SSRF, y compruébalo en los tests. JSON no tiene este problema. **CWE-611**.
 - **CSV**: Excel y LibreOffice **ejecutan** las celdas que empiezan por `=`, `+`, `-` o `@` (inyección de fórmulas). Valida **cada columna según su tipo** al leer, y **neutraliza** (prefijo `'`) al exportar. **CWE-1236**.
 - **Subidas de archivos**: allowlist de tipos y extensiones, nombres solo alfanuméricos (nada de `/` ni `\`), y comprobar el **contenido real** (bytes mágicos), no solo la extensión o el MIME declarado. Genera tú el nombre y guarda fuera de la carpeta pública. **CWE-434**.
+- **Superficie de ataque** = que el atacante no pueda llegar a la mayoría de las interfaces. **Autoriza cada petición**, temprano y de forma que no se pueda saltar (controlador **y** modelo). **CWE-862/863**, **OWASP A01**.
