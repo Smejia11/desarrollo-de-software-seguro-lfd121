@@ -1722,6 +1722,48 @@ Si no se pueden eliminar las entradas con mucha amplificación, **reparte la car
 
 > Combina medidas pequeñas como **autenticación, paginación y distribución**: juntas hacen que los ataques a gran escala sean **mucho menos eficaces**.
 
+### Rate limiting
+
+Una medida **sencilla y muy usada** para mejorar la disponibilidad es el **rate limiting**: limitar la **frecuencia de las peticiones**, por ejemplo por **usuario**, **clave de API** o **dirección IP**.
+
+| Ventaja | Detalle |
+| --- | --- |
+| **No molesta al uso normal** | Siempre que los límites sean **relativamente altos** |
+| **Frena los DoS desde un solo equipo** | Los hace **mucho menos eficaces** |
+| **Ayuda algo contra los DDoS** | Reduce lo que puede hacer **cada** equipo atacante |
+| **Evita problemas accidentales** | Por ejemplo, un cliente con un bucle que reintenta sin parar |
+
+> 💡 Combinado con la **paginación**, funciona mejor: si obligas al atacante a hacer **muchas peticiones pequeñas**, es más probable que **choque con el límite**.
+
+```js
+// En la aplicación: express-rate-limit
+const { rateLimit } = require('express-rate-limit');
+
+app.use('/api', rateLimit({
+  windowMs: 60_000,          // ventana de 1 minuto
+  limit: 300,                // 300 peticiones por minuto y cliente: alto para el uso normal
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+}));
+
+// Más estricto en el login, que es caro (hash lento) y atractivo para fuerza bruta
+app.use('/auth/login', rateLimit({ windowMs: 15 * 60_000, limit: 10 }));
+```
+
+> **Ojo en AKS:** por defecto el contador vive **en la memoria de cada pod**. Con 5 réplicas, el límite real es **5 veces** el configurado. Para un límite global, usa un **almacén compartido**, como **Redis** (por ejemplo, con el paquete `rate-limit-redis`).
+
+```xml
+<!-- Delante de la API: Azure API Management, límite por IP -->
+<inbound>
+  <rate-limit-by-key calls="300" renewal-period="60"
+                     counter-key="@(context.Request.IpAddress)" />
+</inbound>
+```
+
+> Limitar en la **puerta de entrada** (APIM, Front Door, el ingress de Kubernetes) frena el tráfico **antes** de que llegue a tus pods. Limitar **en la aplicación** permite reglas finas por **usuario** o por **ruta**. Lo ideal es **combinar ambas**.
+
+> El rate limiting **no es una solución completa**, pero es una forma **fácil y barata** de **aumentar el costo y el esfuerzo** del atacante.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -1814,3 +1856,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **Arranque seguro**: seguro por defecto (sin configuración, **denegar**), **ejemplos seguros** (la gente copia y pega), configuración solo de **fuentes confiables**, y **comprobaciones al arrancar** (secretos presentes, permisos de archivos, HTTPS) que **detienen** la aplicación si fallan.
 - Si hay que **desactivar una medida de seguridad**: que sea excepcional, **avisa, documenta y registra** al arrancar cómo reactivarla. Confía solo en **fuentes de configuración** confiables, y no confíes en el *secure boot* de un dispositivo que controla físicamente el atacante. **OWASP A02 (2025)**, **CWE-276**.
 - **Disponibilidad**: es gestión de riesgos. Busca entradas con **apalancamiento alto** (poca entrada, muchos recursos): ancho de banda, CPU, almacenamiento y concurrencia. Mitiga con **autenticación**, **paginación con máximo**, **límites de descompresión** y **CDN**.
+- **Rate limiting**: limita las peticiones por usuario, clave de API o IP. Es barato, no molesta al uso normal si los límites son altos y encarece el ataque. Con varias réplicas, usa un **contador compartido** (Redis), y combínalo con límites en la entrada (APIM).
