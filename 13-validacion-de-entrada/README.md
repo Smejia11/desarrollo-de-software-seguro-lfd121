@@ -1384,6 +1384,89 @@ Fuente: [*Breaking the Target: An Analysis of Target Data Breach and Lessons Lea
 
 > **Lecciones:** las credenciales de un tercero solo deberían dar acceso a **lo mínimo** (mínimo privilegio), y las redes sensibles deben estar **separadas** de las demás (mínimo mecanismo común). Autenticar al proveedor no basta: también hay que **autorizar** y **limitar** a qué puede llegar.
 
+## Rutas de búsqueda (*search paths*)
+
+Las aplicaciones a menudo tienen que **buscar otros recursos**: librerías, comandos, paquetes… Esa búsqueda suele estar controlada por una **ruta de búsqueda**: una ubicación o lista de ubicaciones donde buscar.
+
+| Ejemplo | Qué busca |
+| --- | --- |
+| `PATH` | Directorios de **ejecutables**, en sistemas tipo Unix y en Windows |
+| `PYTHONPATH`, `NODE_PATH` y otras variables "tipo PATH" | Módulos del lenguaje |
+| Configuración de los gestores de paquetes | Repositorios o registros de paquetes (ver la confusión de dependencias en la [nota 12](../12-reutilizacion-de-software/README.md)) |
+
+**Si un atacante controla la ruta de búsqueda**, puede hacer que la aplicación **ejecute código malicioso**, use datos controlados por él o revele datos privados. Por ejemplo, controlando `PATH` puede hacer que la aplicación ejecute **programas que no debería**.
+
+> La mejor solución: que el atacante **no pueda controlar** la ruta de búsqueda, ya sea impidiéndolo por completo o **fijándola a un valor seguro y conocido** antes de usarla.
+
+### El directorio actual en la ruta
+
+Un problema relacionado: que la ruta incluya un lugar que el atacante pueda **controlar o influir** de forma inesperada.
+
+- Si `PATH` incluye el **directorio actual** (`.` o una **entrada vacía**) **antes** de los directorios de confianza, el directorio actual se busca **primero**.
+- ⚠️ Un atacante podría poner ahí un archivo malicioso (por ejemplo, un `ls` o un `node` falso) y tu aplicación **ejecutaría su código** en vez del programa de confianza.
+- Los sistemas tipo Unix antiguos tenían este `PATH` inseguro **por defecto**.
+
+### El error de concatenación
+
+Hoy pasa a menudo al **agregar un directorio** concatenando el separador y el nuevo directorio: si la ruta **estaba vacía**, se añade una **entrada vacía al principio**.
+
+| Código | Resultado | Problema |
+| --- | --- | --- |
+| `'' + ':' + '/usr/share/foo'` | `":/usr/share/foo"` | Entrada vacía al principio → se busca **primero el directorio actual** |
+| `undefined + ':' + '/usr/share/foo'` (variante de **JavaScript**) | `"undefined:/usr/share/foo"` | Añade un directorio **relativo** llamado `undefined`, que se busca desde el directorio actual |
+
+La solución: **solo insertar el separador si ya hay texto** (probado):
+
+```js
+const path = require('node:path');
+
+const agregarARuta = (actual, dir) => (actual ? actual + path.delimiter + dir : dir);
+
+agregarARuta('', '/usr/share/foo');          // '/usr/share/foo'
+agregarARuta(undefined, '/usr/share/foo');   // '/usr/share/foo'
+agregarARuta('/a', '/b');                    // '/a:/b'
+```
+
+### Contramedidas
+
+| Contramedida | Detalle |
+| --- | --- |
+| **Revisar las rutas de búsqueda al arrancar** | Busca entradas inseguras (vacías o `.`) **antes** de las de confianza, como `/usr/bin`. En **Windows**, comprueba que el **modo seguro de búsqueda de DLL** (*safe DLL search mode*) esté activado. Puedes **detener** la aplicación o al menos **avisar** si la configuración es insegura |
+| **Usar rutas completas** al ejecutar programas, importar librerías o pedir paquetes | La aplicación llama directamente al recurso que quiere, sin depender de la ruta de búsqueda. Es un **hardening fuerte**, aunque puede dificultar la **portabilidad** entre sistemas |
+
+```js
+// Al arrancar: detectar entradas inseguras en PATH (probado)
+const path = require('node:path');
+
+function entradasInseguras(valor) {
+  return (valor ?? '')
+    .split(path.delimiter)
+    .filter((dir) => dir === '' || dir === '.' || !path.isAbsolute(dir));
+}
+
+const malas = entradasInseguras(process.env.PATH);
+if (malas.length > 0) {
+  console.error('PATH inseguro, contiene entradas relativas o vacías:', malas);
+  process.exit(1);   // o al menos registrar un aviso
+}
+
+// Al ejecutar un programa: ruta completa y sin shell
+const { execFile } = require('node:child_process');
+execFile('/usr/bin/convert', ['entrada.png', 'salida.jpg']);   // no depende de PATH
+```
+
+| `PATH` | Entradas inseguras detectadas |
+| --- | --- |
+| `/usr/local/bin:/usr/bin:/bin` | ninguna |
+| `:/usr/bin` | la entrada vacía (posición 0) |
+| `.:/usr/bin` | `.` |
+| `/usr/bin::/bin` | la entrada vacía del medio |
+| `/usr/bin:./node_modules/.bin` | `./node_modules/.bin` (relativa) |
+
+> Estas prácticas **limitan dónde busca** tu aplicación sus dependencias y reducen el riesgo de cargar código malicioso.
+
+> 🗒️ Esta vulnerabilidad es **CWE-427** (*Uncontrolled Search Path Element*), la misma categoría que la confusión de dependencias.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -1471,3 +1554,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **Superficie de ataque** = que el atacante no pueda llegar a la mayoría de las interfaces. **Autoriza cada petición**, temprano y de forma que no se pueda saltar (controlador **y** modelo). **CWE-862/863**, **OWASP A01**.
 - **I&A**: usa servicios reconocidos, valida la identidad antes de usarla, responde siempre **"login fallido"** sin revelar si el usuario existe (ni por el mensaje ni por el tiempo), soporta **MFA**, permite **gestores de contraseñas**, pide la contraseña actual al cambiarla y **avisa** de los cambios. **CWE-287/306**.
 - Las herramientas detectan mal los fallos de autorización: **prueba que todas las rutas rechacen lo no autorizado** y mantén la implementación **revisable**. **Target (2013)**: entraron con credenciales de un proveedor y llegaron lejos por una **segmentación débil**.
+- **Rutas de búsqueda** (`PATH`, `NODE_PATH`…): que el atacante no pueda controlarlas; detecta al arrancar entradas **vacías** o `.`; al concatenar, **solo añade el separador si ya hay texto**; usa **rutas completas** al ejecutar programas. **CWE-427**.
