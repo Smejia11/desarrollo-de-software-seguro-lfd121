@@ -224,6 +224,66 @@ curl -s https://api.npmjs.org/downloads/point/last-week/express
 
 > Consejo práctico: copia el nombre del paquete **desde la documentación oficial** del proyecto, en lugar de escribirlo a mano o tomarlo del primer resultado del buscador.
 
+### Descarga e instala de forma confiable
+
+| # | Práctica | Por qué | En la práctica |
+| --- | --- | --- | --- |
+| **a** | Descarga **directamente del sitio principal** o de un redistribuidor de confianza | Reduces la probabilidad de obtener una copia alterada | El repositorio de tu distribución Linux, el registro estándar de tu lenguaje (`registry.npmjs.org`) |
+| **b** | Usa **`https:`** (TLS), no `http:` | Confirma que hablas con el sitio correcto y **evita que alteren el software en el camino** | npm ya usa HTTPS por defecto: no lo cambies a `http` en `.npmrc` |
+| **c** | **Descarga y espera unos días** antes de instalar, comprobando que nada cambió | Si el sitio estuvo comprometido un rato y lo arreglaron rápido, no usarás la versión maliciosa. No siempre es práctico, pero a veces es fácil | Herramientas como Renovate permiten exigir una antigüedad mínima a las versiones nuevas (`minimumReleaseAge`) |
+| **d** | Evita **"pipe-to-shell"** (`curl … \| sh`) | Ver la sección siguiente | Descarga primero, revisa y luego ejecuta |
+| **e** | Cuando sea importante y práctico, **verifica la firma digital** de los creadores (o de un redistribuidor de confianza) | Confirma **autenticidad** e **integridad** | `npm audit signatures`; proyecto **sigstore** |
+| **f** | Cuidado con **descargar componentes en tiempo de ejecución** desde sitios externos | Si esa fuente cae (por un ataque o porque dejan de mantenerla), **tu sistema también cae** | Usa un proveedor reputado (una CDN conocida) o sirve los archivos tú mismo |
+
+#### El problema del "pipe-to-shell" (`curl … | sh`)
+
+Es la costumbre de descargar un script y ejecutarlo directamente en la shell, en un solo paso.
+
+| Problema | Explicación |
+| --- | --- |
+| **No puedes revisar ni esperar** | El script se ejecuta en el mismo momento en que se descarga |
+| **Ataques selectivos** | Un atacante que controle el sitio puede **detectar desde el servidor** que la descarga va a una shell y enviar código malicioso **solo** a quienes no revisan lo que descargan |
+| **Más difícil de detectar** | Un compromiso del sitio de origen es mucho más difícil de descubrir y contrarrestar |
+| **Pierdes el control de versiones** | No puedes saber con certeza **qué versión exacta** instalaste, ni otros pueden verificarlo. El programa puede reportar una versión, pero podría mostrar cualquier número |
+
+```bash
+# ❌ Pipe-to-shell: se ejecuta sin que nadie lo revise
+curl -fsSL https://ejemplo.com/install.sh | sh
+
+# ✅ Descarga, revisa (y si es posible, verifica el checksum) y luego ejecuta
+curl -fsSL -o install.sh https://ejemplo.com/install.sh
+less install.sh
+sha256sum install.sh        # compáralo con el que publica el proyecto
+sh install.sh
+```
+
+**Cuándo es aceptable:** en un **entorno aislado** (un contenedor o máquina virtual con privilegios limitados) que luego se **descarta**, como suele pasar en entornos de pruebas de **CI**, el riesgo es mucho menor. A veces también es difícil de evitar por cómo se distribuye el software, y no siempre vale la pena eliminarlo del todo: **conviene tenerlo en cuenta, pero no siempre imponerlo**.
+
+> Recuerda: el objetivo es **gestionar el riesgo**, no evitarlo por completo.
+
+#### Firmas digitales
+
+- El software para verificar firmas digitales (criptográficas) existe **desde hace décadas**, y en algunos casos la verificación ya está **automatizada** (por ejemplo, los gestores de paquetes de Linux comprueban que un paquete viene de su distribución).
+- La parte difícil es asegurarse de tener las **claves públicas correctas**: un problema de **gestión de claves**.
+- Proyectos como [**sigstore**](https://www.sigstore.dev/) buscan que firmar y verificar artefactos de software sea **mucho más fácil**.
+
+```bash
+# npm verifica las firmas del registro y la procedencia (provenance) de tus dependencias
+npm audit signatures
+```
+
+#### Componentes externos en tiempo de ejecución
+
+Es muy común en aplicaciones web, sobre todo para **componentes JavaScript** y **fuentes web** cargadas desde otro sitio. Antes de depender de un recurso externo en tiempo de ejecución, **evalúa su fiabilidad a largo plazo**: incluso grandes organizaciones dejan de mantener recursos de los que otros dependen.
+
+Si cargas scripts desde una CDN, agrega **Subresource Integrity (SRI)**: el navegador comprueba que el archivo no cambió y, si alguien lo altera, no lo ejecuta.
+
+```html
+<script src="https://cdn.ejemplo.com/lib@1.2.3/lib.min.js"
+        integrity="sha384-HASH_PUBLICADO_POR_LA_CDN"
+        crossorigin="anonymous"></script>
+```
+
 ## Historia real: typosquatting con `jeIlyfish` y `python3-dateutil` (2019)
 
 El **1 de diciembre de 2019**, el desarrollador alemán **Lukas Martini** descubrió dos librerías maliciosas en **PyPI** (el repositorio de paquetes de Python) que hacían **typosquatting** y **robaban las claves privadas SSH y GPG** de los desarrolladores que las usaban.
@@ -246,3 +306,6 @@ PyPI eliminó ambas librerías **el mismo día** en que se le avisó (fuente: Ca
 - Antes de agregar una dependencia: **¿es necesaria?**, **¿es auténtica?** (typosquatting), **¿está mantenida?** (actividad en 12 meses), **¿tiene buenas prácticas?** (Scorecard, deps.dev, sin vulnerabilidades conocidas) y **pruébala aislada**.
 - Revisa los **scripts de instalación** y las **dependencias transitivas**: un paquete limpio puede arrastrar uno malicioso (`python3-dateutil` → `jeIlyfish`).
 - Un **SBOM** (SPDX, SWID, CycloneDX) es el inventario de componentes: úsalo para evaluar y ofrécelo a tus usuarios.
+- **Typosquatting**: revisa caracteres confusos (`-`/`_`, `1`/`l`, `0`/`O`, Unicode), popularidad (sin fiarte de los anuncios) y antigüedad del paquete.
+- Descarga **del sitio oficial y por `https`**, considera **esperar unos días** antes de instalar, **verifica firmas** (sigstore, `npm audit signatures`) y evita el **pipe-to-shell** salvo en entornos aislados y desechables.
+- Depender de **recursos externos en tiempo de ejecución** te ata a su disponibilidad: usa proveedores reputados y **SRI**.
