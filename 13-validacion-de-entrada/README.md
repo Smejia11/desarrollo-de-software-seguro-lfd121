@@ -576,6 +576,22 @@ Si usas comparaciones que no distinguen mayúsculas, **ten en cuenta el locale**
 - Tutorial: [*Regular Expressions for Regular Folk*](https://refrf.shreyasminocha.me/), de Shreyas Minocha.
 - Para probar patrones en vivo: [regex101.com](https://regex101.com) (elige el modo "ECMAScript/JavaScript").
 
+## Usar expresiones regulares para validar
+
+Muchos programas necesitan validar rápido el texto de fuentes no confiables, y las regex son una herramienta **especialmente útil** para eso:
+
+| Ventaja | |
+| --- | --- |
+| **Rápidas de escribir** | Requieren muy poco tiempo de desarrollo |
+| **Fáciles de usar y disponibles** | Están en casi todos los lenguajes |
+| **Flexibles** | Sirven para muchas tareas de validación |
+| **Compactas y rápidas de ejecutar** | |
+| **Muy conocidas** | Mucha gente sabe leerlas |
+
+Esto importa mucho: **si escribir la validación es demasiado difícil, a menudo no se hace**. Las regex no resuelven todos los problemas de validación, pero son tan útiles que **todo desarrollador debería saber usarlas**.
+
+> 💡 Ojo: las regex se crearon para **buscar** patrones de texto, no para **validar** entradas contra un patrón. Son excelentes para validar, pero hay **algunas cosas que hay que saber** para usarlas bien con ese fin.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
