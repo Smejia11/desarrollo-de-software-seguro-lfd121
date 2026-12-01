@@ -272,6 +272,61 @@ Si viene de una fuente no confiable, hay que validarlo con cuidado, y para eso p
 
 > ⚠️ Incluso pequeños malentendidos sobre cómo se representa el texto pueden causar **fallos de validación**, **bugs de seguridad** o **interpretaciones distintas** entre sistemas.
 
+### Unicode: un número para cada carácter
+
+Las computadoras no manejan caracteres directamente: hay que **asignarle un número a cada carácter**. Durante años cada idioma tuvo su propio conjunto de caracteres con asignaciones distintas, y eso fue una **pesadilla de interoperabilidad**.
+
+Hoy, en la gran mayoría de los casos, se usa **Unicode** (e ISO/IEC 10646), que define un **conjunto universal de caracteres** (UCS) donde cada carácter tiene un número único: su **punto de código** (*code point*). Por ejemplo, la "A" mayúscula es el **65**.
+
+> 💡 Gracias a esos puntos de código universales, sistemas de todo el mundo pueden intercambiar texto de forma consistente, sea inglés, árabe, chino o emojis.
+
+### El error de los 16 bits
+
+Al principio se pensó que **16 bits** bastarían para identificar todos los caracteres. Era un error, y en **1996** se cambió: ahora se usan **21 bits**.
+
+Por culpa de ese error, algunos lenguajes tienen un tipo "carácter" de **solo 16 bits** (por ejemplo, el `char` de Java). Un dato de 16 bits no puede guardar por sí solo cualquier carácter de 21 bits, así que en esos lenguajes y APIs **un "carácter" a veces es solo la mitad de un carácter real**.
+
+**JavaScript también tiene este problema**: sus cadenas son secuencias de unidades de 16 bits (UTF-16).
+
+| Expresión | Resultado | Qué significa |
+| --- | --- | --- |
+| `'A'.codePointAt(0)` | `65` | El punto de código de "A" |
+| `'😀'.length` | `2` | `length` cuenta **mitades** de 16 bits, no caracteres |
+| `[...'😀'].length` | `1` | Recorrer con `...` sí cuenta caracteres reales |
+| `'😀'.codePointAt(0)` | `128512` (`0x1F600`) | El punto de código real, de más de 16 bits |
+| `'😀'.slice(0, 1)` | `'\ud83d'` | Cortar con `slice` puede dejar **medio carácter** inválido |
+
+> Consecuencia para la validación: si limitas un campo con `texto.length <= 100`, estás contando unidades de 16 bits, no caracteres. Y cortar texto con `slice` o `substring` puede partir un carácter por la mitad.
+
+### Codificaciones (*encodings*)
+
+Para intercambiar texto con esas asignaciones hace falta una **codificación**: la forma de convertir los puntos de código en bytes. Hay cinco estándar para Unicode:
+
+| Codificación | Formas | Notas |
+| --- | --- | --- |
+| **UTF-8** | Una sola | ✅ **Úsala, salvo que tengas una razón para no hacerlo**. Es la de la web, JSON y la mayoría de APIs |
+| **UTF-16** | *Big-endian* y *little-endian* | Usa 2 o 4 bytes por carácter |
+| **UTF-32** | *Big-endian* y *little-endian* | Usa 4 bytes por carácter |
+
+- Si no sabes si el receptor espera *big-endian* o *little-endian*, añade al principio del texto una **marca de orden de bytes** (**BOM**, *byte order marker*).
+- Si **recibes** UTF-16 o UTF-32, tu aplicación **debe comprobar** si trae BOM.
+
+En UTF-8 cada carácter ocupa entre 1 y 4 bytes: `Buffer.from('ñ').length` es `2` y `Buffer.byteLength('😀')` es `4`.
+
+### No todas las secuencias de bytes son válidas
+
+> 💡 **Clave para la validación:** algunas secuencias de bytes **no son válidas** en una codificación. Al validar la entrada hay que asegurarse de que los datos **sean válidos para la codificación que esperas**.
+
+En Node, por defecto, los bytes UTF-8 inválidos **no dan error**: se reemplazan en silencio por el carácter de sustitución `�`. Para **rechazarlos**, usa `TextDecoder` con `fatal: true`:
+
+```js
+const bytes = Buffer.from([0x48, 0x6f, 0x6c, 0x61, 0xff]);   // "Hola" + un byte inválido
+
+bytes.toString('utf8');                                      // 'Hola�'  → se cuela en silencio
+
+new TextDecoder('utf-8', { fatal: true }).decode(bytes);     // lanza TypeError: datos mal codificados
+```
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -339,3 +394,5 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **Ataca tu propia allowlist**: prueba con valores ilegales típicos (vacío, `../`, metacaracteres, NUL, salto de línea, entradas enormes) y deja algunos como **tests automáticos**. Los **fuzzers** ayudan, pero no garantizan nada.
 - **Números**: comprueba el rango **después** de convertir, exige enteros cuando corresponda y evita la coma flotante. En JavaScript, cuidado con `Number("") === 0`, `parseInt("12abc") === 12`, `NaN` y los enteros mayores que `MAX_SAFE_INTEGER`.
 - Si existe una **librería de validación de confianza** (emails, HTML…), úsala y **configúrala lo más estrecha posible** (por ejemplo, solo `<b>`, `<i>`, `<a href>`). En estructuras compuestas (JSON, XML, CSV), **extrae con una librería y valida cada parte**.
+- **Unicode** asigna un **punto de código** a cada carácter (21 bits). En JavaScript las cadenas son UTF-16: `'😀'.length === 2`, así que `length` y `slice` no cuentan caracteres reales.
+- Usa **UTF-8** y valida que los bytes sean **válidos para la codificación** (en Node, `TextDecoder` con `fatal: true`).
