@@ -1607,6 +1607,56 @@ if (errores.length) {
 
 > Incluso unas comprobaciones automáticas mínimas al arrancar pueden **revelar errores de configuración** o **evitar exposiciones inesperadas**.
 
+### Cuando hay que desactivar una medida de seguridad
+
+A veces los usuarios necesitan **desactivar alguna medida de seguridad**. Que sea un **caso excepcional**: normalmente no debería hacer falta. Y cuando haga falta, manéjalo con cuidado:
+
+| Paso | Qué hacer |
+| --- | --- |
+| **Avisar al usuario** | Que sepa que está desactivando algo **importante** y cuáles son las **consecuencias** |
+| **Documentarlo con claridad** | Como mínimo, que la documentación diga que es **peligroso** y **por qué** |
+| **Registrarlo** | Informar o al menos **registrar al arrancar** qué medida está desactivada, que es peligroso y **cómo reactivarla** |
+
+**Ejemplo real, del propio Node.js:** si desactivas la verificación de certificados TLS con `NODE_TLS_REJECT_UNAUTHORIZED=0`, Node **avisa** (comprobado):
+
+```
+Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections
+and HTTPS requests insecure by disabling certificate verification.
+```
+
+Lo mismo en tu propia aplicación:
+
+```js
+if (process.env.DESACTIVAR_RATE_LIMIT === 'true') {
+  logger.warn(
+    'SEGURIDAD: el rate limiting está DESACTIVADO. La API queda expuesta a fuerza bruta y DoS. ' +
+    'Para reactivarlo, elimina DESACTIVAR_RATE_LIMIT.'
+  );
+} else {
+  app.use(rateLimit({ windowMs: 60_000, max: 100 }));
+}
+```
+
+### Confiar en la fuente de la configuración
+
+La mayoría de los sistemas grandes necesitan un mecanismo para **recibir configuración**. Asegúrate de que **puedes confiar en la fuente**, si importa.
+
+- Los programas **setuid** reciben variables de entorno de un posible adversario: deben validarlas, extraer las permitidas, **borrar todo** y fijar solo las confiables (ver la sección anterior).
+- ⚠️ Los sistemas grandes suelen **pasar configuración entre componentes**. Si **un solo eslabón** de esa cadena no es confiable, **todo el sistema** puede estar en riesgo.
+
+### Arranque seguro (*secure boot*) y control físico
+
+Algunos sistemas dependen del **arranque seguro** (o mecanismos similares) para garantizar que solo se ejecute cierto software.
+
+| Si el dispositivo lo controla físicamente… | Valoración del arranque seguro |
+| --- | --- |
+| **Un posible atacante** (por ejemplo, un smartphone) | **No te lo tomes demasiado en serio**: quien tiene el **control físico** tiene el **control total**. El arranque seguro se ha roto **una y otra vez**; suponer que nunca volverá a pasar ignora las lecciones del pasado |
+| **Una parte de confianza** | Es **mucho más útil**: es una protección **adicional** para quien ya tiene el control físico |
+
+> Mejor diseña el sistema para **no tener que confiar en la aplicación de ese dispositivo**: ejecuta el software en el que necesitas confiar **en hardware controlado por alguien de confianza** (tu servidor). Es la misma idea de la [nota 11](../11-diseno-seguro/README.md): *el código de confianza, en un entorno de confianza*.
+
+> 🗒️ **Nota del curso:** la mala configuración de seguridad es tan común en aplicaciones web que fue el **n.º 6 del OWASP Top 10 de 2017** y el **n.º 5 en 2021** (en 2025 sube al **A02**). [**CWE-276**](https://cwe.mitre.org/data/definitions/276.html) (*Incorrect Default Permissions*) es el **n.º 19 del CWE Top 25 de 2021**.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -1697,3 +1747,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **Rutas de búsqueda** (`PATH`, `NODE_PATH`…): que el atacante no pueda controlarlas; detecta al arrancar entradas **vacías** o `.`; al concatenar, **solo añade el separador si ya hay texto**; usa **rutas completas** al ejecutar programas. **CWE-427**.
 - **Variables de entorno**: en programas **setuid/setgid** pueden venir del atacante. Mejor no escribirlos; si hace falta, **borra todo el entorno** y fija solo una **allowlist**. En Node, al lanzar procesos hijos, pasa un `env` mínimo (cuidado con `NODE_OPTIONS`). **CWE-426**.
 - **Arranque seguro**: seguro por defecto (sin configuración, **denegar**), **ejemplos seguros** (la gente copia y pega), configuración solo de **fuentes confiables**, y **comprobaciones al arrancar** (secretos presentes, permisos de archivos, HTTPS) que **detienen** la aplicación si fallan.
+- Si hay que **desactivar una medida de seguridad**: que sea excepcional, **avisa, documenta y registra** al arrancar cómo reactivarla. Confía solo en **fuentes de configuración** confiables, y no confíes en el *secure boot* de un dispositivo que controla físicamente el atacante. **OWASP A02 (2025)**, **CWE-276**.
