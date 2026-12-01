@@ -540,6 +540,42 @@ ESTADOS.has(req.body.estado);   // true solo si es exactamente uno de los permit
 
 Hace falta una forma sencilla de **describir esas reglas**, y la herramienta habitual son las **expresiones regulares**.
 
+## Introducción a las expresiones regulares
+
+Una **expresión regular** (*regex*) es una secuencia de caracteres que define un **patrón de texto**. Casi todos los lenguajes tienen soporte incorporado o una librería fácil de conseguir, así que es sencillo empezar a usarlas.
+
+Nacieron para **buscar texto**, pero hoy se usan mucho para comprobar si un texto **cumple un patrón**. Hay muchas implementaciones, pero como vienen de la misma raíz, **tienen mucho en común**.
+
+### Reglas básicas
+
+| Regla | Significado | Ejemplo (probado en JavaScript) |
+| --- | --- | --- |
+| **Letras y dígitos** | Una letra o un dígito coincide consigo mismo. Por defecto, **distingue mayúsculas** (normalmente es lo que quieres) | `/d/` coincide con `"d"`, no con `"D"` |
+| **Conjunto de caracteres** `[...]` | Uno de los caracteres del conjunto, en esa posición | `/[brt]/` coincide con `"b"`, `"r"` o `"t"` |
+| **Cualquier carácter** `.` | Un carácter cualquiera (quizá salvo el salto de línea). Para un punto literal, escápalo: `\.` | `/c.t/` coincide con `"cat"`; `/c\.t/` solo con `"c.t"` |
+| **Secuencias** | Las reglas se escriben una tras otra | `/ca[brt]/` coincide con `"cab"`, `"car"` y `"cat"` |
+| **Búsqueda en cualquier parte** | Por defecto, el patrón se busca **en cualquier lugar** de la cadena | `/ca[brt]/` **también** coincide con `"abdicate"` (contiene `"cat"`) ⚠️ |
+| `*` | 0 o más veces | `/a*b*x/` coincide con `"aabx"`, `"bbbx"` y `"abx"`, pero **no** con `"aabb"` |
+| `+` | 1 o más veces | `/^a+$/` **no** acepta la cadena vacía |
+| `?` | 0 o 1 vez | `/colou?r/` coincide con `"color"` y `"colour"` |
+| **Grupos** `( )` | Agrupan para aplicar un cuantificador | `/f(abc)*d/` coincide con `"fd"` y `"fabcabcd"`, no con `"fabd"` |
+| **Sin distinguir mayúsculas** | Con una opción (`i` en JavaScript) | `/hola/i` coincide con `"HOLA"` |
+
+> ⚠️ La regla de "búsqueda en cualquier parte" es **clave para la seguridad**: si validas con `/ca[brt]/`, también aceptas `"abdicate"`. Para validar hay que **anclar** el patrón al principio y al final (`^` y `$`): `/^ca[brt]$/` rechaza `"abdicate"`. Es justo el tema de la siguiente unidad.
+
+### Sin distinguir mayúsculas: cuidado con el idioma
+
+Si usas comparaciones que no distinguen mayúsculas, **ten en cuenta el locale**, porque cada idioma tiene sus reglas:
+
+- En alemán, la minúscula `ß` equivale a la mayúscula `SS`.
+- A veces conviene una comparación **solo ASCII**, que compara `A–Z` con `a–z` sin aplicar reglas del idioma.
+
+### Para profundizar
+
+- Libro: [*Mastering Regular Expressions*, 3.ª edición](https://www.oreilly.com/library/view/mastering-regular-expressions/0596528124/), de Jeffrey Friedl (2006).
+- Tutorial: [*Regular Expressions for Regular Folk*](https://refrf.shreyasminocha.me/), de Shreyas Minocha.
+- Para probar patrones en vivo: [regex101.com](https://regex101.com) (elige el modo "ECMAScript/JavaScript").
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -613,3 +649,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - Textos que **se ven iguales** pueden ser cadenas distintas (`n` + tilde vs `ñ`). **Normaliza** (NFC, NFD, NFKC o NFKD) y usa **siempre la misma forma** antes de comparar o guardar.
 - **Suplantación visual**: cadenas distintas que se ven iguales (`paypa1`, `а` cirílica, ómicron griega, marcas bidireccionales). La normalización no lo resuelve todo; para identificadores críticos, usa una **allowlist estrecha** y detecta la mezcla de alfabetos y los caracteres bidi.
 - **Validar texto**, como mínimo: **UTF-8 válido** + **longitud** dentro de límites. Los **nombres** de personas son difíciles: no seas demasiado estricto. Para listas cortas, usa un **conjunto de valores permitidos**; para el resto, **expresiones regulares**.
+- **Regex básicas**: letras y dígitos literales, `[...]` conjuntos, `.` cualquier carácter, `*` 0 o más, `+` 1 o más, `?` 0 o 1, `( )` grupos. Por defecto **buscan en cualquier parte**: para validar hay que **anclar** con `^` y `$`.
