@@ -104,6 +104,52 @@ function nombreValido(nombre) {
 }
 ```
 
+La buena noticia: añadir validación de entrada **suele llevar poco tiempo** y hace el programa más difícil de atacar **de inmediato**. Decidir una respuesta amigable ante una entrada inválida puede costar, pero cuesta menos que sufrir un ataque exitoso.
+
+### Ataca tu propia allowlist
+
+Aunque la validación se hace con una allowlist, **sí conviene identificar valores ilegales**: sirven como **pruebas** para comprobar que tu validación es completa. Algunas pruebas puedes hacerlas mentalmente, pero **al menos unas cuantas deberían estar en tus tests automáticos**.
+
+Valores ilegales comunes que tu filtro probablemente debe rechazar (según el tipo de entrada):
+
+| Valor ilegal | Por qué es peligroso |
+| --- | --- |
+| La cadena **vacía** `""` | Casos límite que el código no espera |
+| `.`, `..`, `../` | Recorrido de directorios (*path traversal*) |
+| Cualquier cosa que **empiece por `/` o `.`** | Rutas absolutas y archivos ocultos |
+| Cualquier cosa **con `/` o `&` dentro** | Rutas y separadores de parámetros |
+| **Metacaracteres** comunes: `;` `'` `"` `<` | Inyección SQL, de comandos o de HTML |
+| **Caracteres de control**, sobre todo **NUL** (`\0`) y el **salto de línea** | Cortan cadenas o inyectan líneas (por ejemplo, en logs o cabeceras) |
+| **Texto donde se esperan números** | Errores de conversión |
+| Entradas **muy, muy largas** | Consumo de memoria, denegación de servicio |
+
+```js
+// usuario.test.js — Jest: la allowlist debe rechazar todos los valores ilegales típicos
+const usuarioValido = (u) => typeof u === 'string' && /^[a-z0-9_]{3,30}$/.test(u);
+
+test.each([
+  '', '.', '..', '../', '/etc/passwd', '.oculto', 'a/b', 'a&b',
+  "admin'--", 'a;b', '"x"', '<script>', 'nul\0byte', 'salto\nlinea',
+  'x'.repeat(10_000),
+])('rechaza %p', (valor) => {
+  expect(usuarioValido(valor)).toBe(false);
+});
+
+test.each(['santiago', 'user_01', 'abc'])('acepta %p', (valor) => {
+  expect(usuarioValido(valor)).toBe(true);
+});
+```
+
+### Herramientas: fuzzers
+
+Más adelante el curso ve herramientas de análisis de seguridad. Una de ellas son los **fuzzers**, que generan **muchísimas entradas maliciosas** para, entre otras cosas, probar la calidad de tu validación.
+
+Pero **no garantizan** encontrar todos los problemas: primero **implementa la validación con cuidado**, y después usa las herramientas para encontrar lo que se te haya escapado.
+
+### Allowlist > denylist
+
+> 💡 **Define siempre qué es válido; nunca intentes predecir todos los casos inválidos.** Haz el patrón de la allowlist **lo más estrecho posible**, incluida una **longitud máxima** (y mínima, si tiene sentido).
+
 > 🗒️ **Nota del curso:** la validación de entrada incorrecta es tan común que está en el CWE Top 25 (n.º 3 en 2019 y n.º 4 en 2021): [**CWE-20**](https://cwe.mitre.org/data/definitions/20.html) (*Improper Input Validation*).
 
 ## Validar formatos de datos: JSON
@@ -170,3 +216,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - Sintaxis válida ≠ datos válidos: usa **JSON Schema** para exigir campos, tipos y restricciones de valores.
 - En Node, valida con **Ajv** (o el esquema de tu framework) y usa `additionalProperties: false` para rechazar campos inesperados.
 - **Allowlist, no denylist**: define qué es legal (lo más estrecho razonable) y rechaza todo lo demás. Si olvidas un caso, el fallo es seguro. **CWE-20**.
+- **Ataca tu propia allowlist**: prueba con valores ilegales típicos (vacío, `../`, metacaracteres, NUL, salto de línea, entradas enormes) y deja algunos como **tests automáticos**. Los **fuzzers** ayudan, pero no garantizan nada.
