@@ -213,6 +213,57 @@ parseEnteroEnRango('-0', 0, 200);     // null
 
 Con JSON Schema (ver más abajo) la misma regla es `{ "type": "integer", "minimum": 0, "maximum": 200 }`.
 
+### Usar librerías de validación
+
+A veces la entrada es **texto con un formato estándar** y ya existe una librería que lo valida. Por ejemplo, la mayoría de los lenguajes tienen algo para comprobar el formato de un **email**. **Si tienes una librería en la que puedas confiar, úsala.**
+
+```js
+const validator = require('validator');
+validator.isEmail('santiago@ejemplo.com');   // true
+validator.isEmail('no-es-un-email');         // false
+```
+
+#### Configúralas de la forma más estrecha posible
+
+Algunas librerías necesitan configuración. Igual que con la allowlist: **configúralas para que sean lo más restrictivas posible**.
+
+**Ejemplo: aceptar HTML.** Limítalo a **solo las etiquetas y atributos que necesitas**. Muchas veces bastan unas pocas:
+
+| Permitido | Para qué |
+| --- | --- |
+| `<i>`, `<b>` | Cursiva y negrita |
+| `<a>` con el atributo `href` | Enlaces (y a dónde apuntan) |
+| Atributo `id` | Que otros puedan referirse a un punto concreto |
+
+Así, cuando un atacante intente meter otras etiquetas (por ejemplo, un `<script>` malicioso), **el validador simplemente no las aceptará**.
+
+```js
+const sanitizeHtml = require('sanitize-html');
+
+const limpio = sanitizeHtml(htmlDelUsuario, {
+  allowedTags: ['b', 'i', 'a'],
+  allowedAttributes: { a: ['href', 'id'] },
+  allowedSchemes: ['https'],               // nada de href="javascript:..."
+});
+```
+
+> `sanitize-html` **elimina** lo que no está permitido en vez de rechazar toda la entrada. Si prefieres **rechazar** (más estricto, como sugiere el curso), compara el resultado con el original y devuelve error si cambió.
+
+#### Estructuras compuestas: extraer y validar cada parte
+
+Algunos formatos son **estructuras compuestas** que contienen muchos otros datos: **JSON, XML, CSV**…
+
+1. Usa una **librería de confianza** para analizar el formato y **extraer** las partes que necesitas.
+2. **Valida cada parte** por separado: si extraes un número, comprueba su rango; si es texto, valida el texto.
+
+Tarde o temprano, toda estructura compuesta se descompone en **valores concretos**, normalmente **números o texto**.
+
+#### ¿Y si no hay librería?
+
+Muchos programas necesitan validar campos de texto cuyas reglas **no están en ninguna librería**. Para eso hay herramientas como las **expresiones regulares**, pero antes hace falta entender el texto, **Unicode** y la **configuración regional** (*locale*).
+
+> Al usar librerías de validación, **configúralas siempre de la forma más estrecha posible**: acepta solo los formatos, etiquetas y atributos que tu programa de verdad necesita.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -279,3 +330,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **Allowlist, no denylist**: define qué es legal (lo más estrecho razonable) y rechaza todo lo demás. Si olvidas un caso, el fallo es seguro. **CWE-20**.
 - **Ataca tu propia allowlist**: prueba con valores ilegales típicos (vacío, `../`, metacaracteres, NUL, salto de línea, entradas enormes) y deja algunos como **tests automáticos**. Los **fuzzers** ayudan, pero no garantizan nada.
 - **Números**: comprueba el rango **después** de convertir, exige enteros cuando corresponda y evita la coma flotante. En JavaScript, cuidado con `Number("") === 0`, `parseInt("12abc") === 12`, `NaN` y los enteros mayores que `MAX_SAFE_INTEGER`.
+- Si existe una **librería de validación de confianza** (emails, HTML…), úsala y **configúrala lo más estrecha posible** (por ejemplo, solo `<b>`, `<i>`, `<a href>`). En estructuras compuestas (JSON, XML, CSV), **extrae con una librería y valida cada parte**.
