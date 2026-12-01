@@ -1,6 +1,22 @@
 # 13 · Validación de entrada
 
-> Parte 2 del curso: **implementación**.
+> Parte 2 del curso: **implementación**. Presenta: David A. Wheeler.
+
+Una parte clave de implementar software seguro es **aceptar solo la entrada que se debe aceptar**. Este capítulo explica cómo validar la entrada, incluidos números y texto, la importancia de **reducir la superficie de ataque** y cómo **mejorar la disponibilidad** teniendo en cuenta las entradas.
+
+> Limitar la entrada **no contrarresta todos los ataques**, pero en general hace que el software sea **más difícil de atacar**.
+
+## Objetivos del capítulo
+
+Al terminar, deberías poder:
+
+1. Explicar los **fundamentos** de la validación de entrada.
+2. Entender cómo **validar números**.
+3. Analizar los problemas clave del **texto**, incluidos **Unicode** y la **configuración regional** (*locale*).
+4. Usar **expresiones regulares** para validar texto.
+5. Entender la importancia de **reducir la superficie de ataque**.
+6. Explicar los **valores por defecto seguros** y el **arranque seguro**.
+7. **Mejorar la disponibilidad** teniendo en cuenta las entradas.
 
 ## Validar formatos de datos: JSON
 
