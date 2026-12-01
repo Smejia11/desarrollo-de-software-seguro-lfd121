@@ -427,6 +427,52 @@ function claveDeUsuario(nombre) {
 // 'ａｄｍｉｎ' y 'admin' producen la misma clave → el registro del segundo se rechaza como duplicado
 ```
 
+### Suplantación visual (*visual spoofing*)
+
+La **suplantación visual** ocurre cuando el usuario **confunde dos cadenas distintas** porque se ven iguales. Los atacantes la usan como parte de sus ataques.
+
+#### Incluso en ASCII
+
+| Se confunde | Con |
+| --- | --- |
+| El dígito `0` | La letra mayúscula `O` |
+| El dígito `1` | La letra minúscula `l` |
+| La secuencia `rn` | La letra `m` |
+
+Ejemplo: un atacante crea el dominio malicioso **`paypa1.com`** en lugar de `paypal.com`. La mayoría de los usuarios de alfabetos latinos conocen estos trucos, y muchas fuentes tipográficas los hacen más distinguibles.
+
+#### Más allá de ASCII
+
+| Técnica | Qué es | Ejemplo |
+| --- | --- | --- |
+| **Descomposición** | Secuencias de bytes distintas que forman la misma letra | `ƶ` como `z` + `U+0335` (trazo corto superpuesto) o como `U+01B6` |
+| **Mezcla de alfabetos** (*mixed-script*) | Letras de alfabetos distintos que se ven igual | La **ómicron griega** `ο` y la **o latina** `o`; la **a cirílica** `а` y la **a latina** `a` |
+| **Mismo alfabeto** (*same-script*) | Caracteres que simplemente se parecen | Guion-menos `-` (`U+002D`) y guion `‐` (`U+2010`) |
+| **Texto bidireccional** | Unicode tiene marcas para indicar la dirección (algunos idiomas se escriben de derecha a izquierda) | `olleh` rodeado de marcas de derecha a izquierda **se ve como** `hello` |
+
+#### Cómo se ve en la práctica
+
+```js
+const legitimo = 'paypal.com';
+const falso    = 'pаypal.com';     // con "а" cirílica: se ve idéntico
+
+legitimo === falso;                          // false
+falso.normalize('NFKC') === legitimo;        // false → la normalización NO lo arregla
+require('node:url').domainToASCII(falso);    // 'xn--pypal-4ve.com' → en punycode se delata
+
+// Detectar mezcla de alfabetos en un identificador
+const mezclaAlfabetos = (s) => /\p{Script=Latin}/u.test(s) && /\p{Script=Cyrillic}|\p{Script=Greek}/u.test(s);
+mezclaAlfabetos('gοogle');            // true (ómicron griega)
+
+// Detectar caracteres de control bidireccional (por ejemplo, en nombres de archivo)
+const tieneBidi = (s) => /[‎‏‪-‮⁦-⁩]/.test(s);
+tieneBidi('factura‮txt.exe');         // true → se mostraría como "facturaexe.txt"
+```
+
+> Matiz comprobado: en el ejemplo de `ƶ`, la normalización **no** unifica las dos formas, porque `U+01B6` no tiene descomposición canónica en Unicode. Lo mismo pasa con los dos guiones. La normalización ayuda en casos como `n` + tilde frente a `ñ`, pero **no resuelve todos los parecidos**.
+
+> Contrarrestar la suplantación visual en general es **muy difícil**. Normalizar y usar fuentes que distingan bien los caracteres **no siempre basta**, pero a veces ayuda mucho. Para identificadores críticos (usuarios, dominios, nombres de archivo), lo más seguro es una **allowlist estrecha**: por ejemplo, solo `[a-z0-9_]`.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -498,3 +544,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - Usa **UTF-8** y valida que los bytes sean **válidos para la codificación** (en Node, `TextDecoder` con `fatal: true`).
 - El **locale** cambia la **ordenación**, qué es una **letra** (`A-Za-z` no incluye la ñ) y las **mayúsculas/minúsculas**. Caso clásico: la **i turca** (`'I'.toLocaleLowerCase('tr') === 'ı'`). Para comparar ignorando mayúsculas, **indica el locale** explícitamente.
 - Textos que **se ven iguales** pueden ser cadenas distintas (`n` + tilde vs `ñ`). **Normaliza** (NFC, NFD, NFKC o NFKD) y usa **siempre la misma forma** antes de comparar o guardar.
+- **Suplantación visual**: cadenas distintas que se ven iguales (`paypa1`, `а` cirílica, ómicron griega, marcas bidireccionales). La normalización no lo resuelve todo; para identificadores críticos, usa una **allowlist estrecha** y detecta la mezcla de alfabetos y los caracteres bidi.
