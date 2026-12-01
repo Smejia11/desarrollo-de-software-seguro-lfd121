@@ -365,6 +365,68 @@ En locales como el turco, **"i" e "I" no son iguales** en una comparación que i
 
 > ⚠️ Si quieres saber si dos textos son **equivalentes ignorando mayúsculas**, llama a una rutina que lo haga y **dale el locale que debe usar**. Para identificadores internos (roles, comandos, claves), usa una conversión **independiente del idioma** (`toLowerCase()` sin locale) o, mejor, compara valores exactos.
 
+### Equivalencia y normalización Unicode
+
+Muchos programadores suponen que si dos secuencias de puntos de código son distintas, son textos distintos. Para algunos usos está bien, pero **para otros es el modelo mental equivocado**, incluso en comparaciones que distinguen mayúsculas.
+
+Unicode tuvo que ser **compatible con estándares anteriores**, y eso trajo complicaciones: **secuencias distintas de puntos de código pueden verse idénticas** aunque sus bytes sean diferentes.
+
+#### Equivalencia canónica
+
+Algunas secuencias deberían considerarse **equivalentes**: siempre deberían **verse iguales**, aunque tengan valores distintos.
+
+| Secuencia A | Secuencia B | ¿`A === B` en JavaScript? |
+| --- | --- | --- |
+| `U+006E` (n) + `U+0303` (tilde combinable) | `U+00F1` (ñ) | `false` (aunque las dos se ven como "ñ") |
+| `U+00C5` (letra Å) | `U+212B` (símbolo del ángstrom Å) | `false` |
+
+#### Compatibilidad
+
+Otras secuencias **se ven distintas** pero tienen **el mismo significado**, como las ligaduras tipográficas:
+
+| Secuencia A | Secuencia B | Relación |
+| --- | --- | --- |
+| `U+FB00` (ligadura tipográfica "ﬀ") | `U+0066 U+0066` ("ff", dos letras f) | **Compatibles**, pero **no equivalentes** |
+
+> Las cadenas **equivalentes siempre son compatibles**, pero las **compatibles no siempre son equivalentes**.
+
+#### Las cuatro formas de normalización
+
+Como esto es un lío, Unicode define la **normalización**: convierte las secuencias equivalentes o compatibles en **exactamente la misma secuencia**.
+
+| Forma | Qué hace | Ejemplo |
+| --- | --- | --- |
+| **NFD** (descomposición canónica) | Descompone por equivalencia canónica y ordena los caracteres combinables | `ñ` → `n` + `◌̃` |
+| **NFC** (composición canónica) | Descompone y **recompone** por equivalencia canónica | `n` + `◌̃` → `ñ`; ángstrom → `Å` |
+| **NFKD** (descomposición por compatibilidad) | Descompone **por compatibilidad** y ordena los combinables | `ﬀ` → `ff` (descompuesto) |
+| **NFKC** (composición por compatibilidad) | Descompone por compatibilidad y recompone por equivalencia canónica | `ﬀ` → `ff`; `ａｄｍｉｎ` (ancho completo) → `admin` |
+
+```js
+const a = 'ñ';   // n + tilde combinable
+const b = 'ñ';    // ñ
+a === b;                                     // false
+a.normalize('NFC') === b.normalize('NFC');   // true
+
+'ﬀ'.normalize('NFC');    // 'ﬀ'  → NFC no toca la ligadura
+'ﬀ'.normalize('NFKC');   // 'ff' → NFKC sí la convierte
+
+'ａｄｍｉｎ'.normalize('NFKC') === 'admin';   // true
+```
+
+#### Qué importa para la seguridad
+
+- Desde el punto de vista de la seguridad, **normalmente da igual qué forma uses**.
+- Pero si vas a comprobar si dos cadenas son iguales, **usa siempre la misma forma** en ambas.
+- Una vez normalizada una cadena, en general **no se puede recuperar la secuencia original exacta**.
+
+```js
+// Ejemplo: evitar dos usuarios que "se ven iguales" pero son cadenas distintas
+function claveDeUsuario(nombre) {
+  return nombre.normalize('NFKC').toLowerCase();   // misma forma siempre, antes de comparar o guardar
+}
+// 'ａｄｍｉｎ' y 'admin' producen la misma clave → el registro del segundo se rechaza como duplicado
+```
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -435,3 +497,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **Unicode** asigna un **punto de código** a cada carácter (21 bits). En JavaScript las cadenas son UTF-16: `'😀'.length === 2`, así que `length` y `slice` no cuentan caracteres reales.
 - Usa **UTF-8** y valida que los bytes sean **válidos para la codificación** (en Node, `TextDecoder` con `fatal: true`).
 - El **locale** cambia la **ordenación**, qué es una **letra** (`A-Za-z` no incluye la ñ) y las **mayúsculas/minúsculas**. Caso clásico: la **i turca** (`'I'.toLocaleLowerCase('tr') === 'ı'`). Para comparar ignorando mayúsculas, **indica el locale** explícitamente.
+- Textos que **se ven iguales** pueden ser cadenas distintas (`n` + tilde vs `ñ`). **Normaliza** (NFC, NFD, NFKC o NFKD) y usa **siempre la misma forma** antes de comparar o guardar.
