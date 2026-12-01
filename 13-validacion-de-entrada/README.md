@@ -852,6 +852,31 @@ testConTimeout(/^[A-Z]{2}-[0-9]+-[0-9]+$/, 'AX-794-7');    // true, ~1 ms
 
 > `vm` se usa aquí **solo para el timeout**, con un patrón escrito por ti. **No es un sandbox de seguridad**: no sirve para ejecutar código de terceros.
 
+#### Con express-validator
+
+express-validator **no tiene timeout**: `.matches()` usa el `RegExp` normal. Además, los validadores de una cadena **se ejecutan todos aunque falle uno anterior**, salvo que uses `.bail()`. Para tener timeout, usa un validador personalizado con `.custom()`: [`ejemplos/regexConTimeout.js`](ejemplos/regexConTimeout.js).
+
+```js
+const { query } = require('express-validator');
+const { regexConTimeout } = require('./ejemplos/regexConTimeout');
+
+app.get('/parts',
+  query('id').custom(regexConTimeout(/^[A-Z]{2}-[0-9]+-[0-9]+$/, {
+    timeoutMs: 50,
+    maxLength: 80,
+    onTimeout: (evento) => logger.warn({ ...evento, tipo: 'posible_redos' }, 'Validación cortada por timeout'),
+  })),
+  handler);
+```
+
+| Entrada | Resultado (probado) |
+| --- | --- |
+| `AX-794-7` | ✅ válido (~2 ms) |
+| `ax-794-7` | ❌ `Formato inválido` |
+| 81 caracteres | ❌ `Máximo 80 caracteres` (no llega a ejecutar la regex) |
+| `123` (no es texto) | ❌ `Debe ser texto` |
+| `/^(a+)+$/` con 40 `a` + `!` | ❌ `La validación tardó demasiado`, cortado a los ~51 ms, y se **registra el evento** |
+
 ### Contexto: no todo reporte de ReDoS es una vulnerabilidad real
 
 - ReDoS **solo** es una vulnerabilidad real cuando la regex corre en un **sistema de confianza** y procesa **entrada no confiable**.
