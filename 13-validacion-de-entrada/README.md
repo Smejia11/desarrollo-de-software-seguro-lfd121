@@ -641,6 +641,51 @@ PLACA.test('xxABC123yy');       // false
 PLACA.test('ABC123\n<script>'); // false
 ```
 
+### Las regex no son iguales en todos los lenguajes
+
+Casi todos los lenguajes tienen al menos una buena implementación de regex, y comparten muchas funciones, pero **suelen tener pequeñas diferencias**. Con una implementación nueva para ti, **revisa siempre la documentación**, sobre todo en operaciones que no hayas usado. Y ten cuidado al **reutilizar un patrón en otro entorno**.
+
+#### Tipos principales
+
+| Tipo | Dónde se usa | Características |
+| --- | --- | --- |
+| **BRE** (*Basic Regular Expression*) | Por defecto en `grep` y `sed`. Estándar POSIX | Sintaxis algo incómoda: para validar suele ser mejor ERE |
+| **ERE** (*Extended Regular Expression*) | Estándar POSIX; habitual en programas en C | Añade paréntesis para agrupar y `+` ("uno o más"). Ejemplo: `[B-D]+` es "una o más letras B, C o D" |
+| **PCRE** (*Perl Compatible Regular Expressions*) | Familia usada por muchos lenguajes | Extensión de ERE: añade cosas como `\d` para dígitos |
+
+#### En qué se diferencian
+
+| Diferencia | Qué puede variar | En JavaScript (probado) |
+| --- | --- | --- |
+| **Coincidir con toda la entrada** | Algunas tienen una opción o un método propio en vez de las anclas. Asegúrate de que compare **todo**: algunos métodos solo comprueban el principio | No hay método de "coincidencia completa": usa `^` y `$` |
+| **`^`** | Inicio de todo el texto, o inicio de **cualquier línea** (suele controlarlo una opción multilínea) | Inicio del texto; de cada línea con la bandera `m` |
+| **`$`** | Final del texto, o final de **cualquier línea**; en algunos sistemas acepta además un salto de línea final. Algunos exigen `\z`, y **Python exige `\Z`** | Final del texto; de cada línea con `m` |
+| **`.`** | No siempre coincide con el salto de línea `\n`; suele haber una opción | No coincide con `\n`, salvo con la bandera `s` |
+| **Unicode** | Algunas lo soportan bien; otras no | Con la bandera `u`, `.` coincide con un emoji completo; sin `u`, no |
+| **Carácter NUL** (byte 0) | Algunas lo manejan; otras no. Si no, **comprueba que no haya NUL antes** de pasar el texto a la regex | Lo maneja: `/^[a-z]+$/` rechaza `"abc\0def"` |
+| **Mayúsculas** | Casi siempre distinguen por defecto, con una opción fácil para no hacerlo. Y qué caracteres coinciden **depende del locale** | Distingue por defecto; `i` para no distinguir |
+
+> Ejemplo de locale: en inglés (`en`) y en el locale `C`, `I` coincide con `i`, pero **en turco no**. Ahí `I` coincide con `ı` (i sin punto).
+
+> 💡 Hasta pequeñas diferencias de sintaxis (anclas, saltos de línea, mayúsculas) pueden causar **errores sutiles de validación o problemas de seguridad**. Revisa siempre la documentación.
+
+#### Cómo anclar toda la entrada en cada plataforma
+
+Según [*Correctly Using Regular Expressions for Secure Input Validation*](https://best.openssf.org/Correctly-Using-Regular-Expressions). **No hace falta memorizarla**: lo importante es usar los símbolos correctos **para tu plataforma**.
+
+| Plataforma | Al principio | Al final |
+| --- | --- | --- |
+| **POSIX BRE, POSIX ERE y ECMAScript (JavaScript)** | `^` (no `\A`) | `$` (ni `\z` ni `\Z`) |
+| Perl, .NET/C# | `^` o `\A` | `\z` (no `$`) |
+| Java | `^` o `\A` | `\z`; `$` funciona, pero hay documentos que se contradicen |
+| PHP | `^` o `\A` | `\z`; o `$` con el modificador `D` |
+| PCRE | `^` o `\A` | `\z`; o `$` con `PCRE2_DOLLAR_ENDONLY` |
+| Go, crate `regex` de Rust y RE2 | `^` o `\A` | `\z` o `$` |
+| **Python** | `^` o `\A` | `\Z` (ni `$` ni `\z`) |
+| **Ruby** | `\A` (no `^`) | `\z` (no `$`) |
+
+> Estas diferencias parecen sutiles, pero pueden **cambiar por completo** cómo funciona tu validación. Comprueba cómo interpreta tu motor las anclas, los finales de línea y las reglas de caracteres **antes de confiar en él en producción**.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -716,3 +761,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **Validar texto**, como mínimo: **UTF-8 válido** + **longitud** dentro de límites. Los **nombres** de personas son difíciles: no seas demasiado estricto. Para listas cortas, usa un **conjunto de valores permitidos**; para el resto, **expresiones regulares**.
 - **Regex básicas**: letras y dígitos literales, `[...]` conjuntos, `.` cualquier carácter, `*` 0 o más, `+` 1 o más, `?` 0 o 1, `( )` grupos. Por defecto **buscan en cualquier parte**: para validar hay que **anclar** con `^` y `$`.
 - **Anclas**: para validar, el patrón debe empezar con `^` y terminar con `$`, para que coincida **toda** la entrada. En JavaScript, **sin la bandera `m`** (con `m` valen por línea) y sin `\A`/`\z` (no existen en JS).
+- **Las regex varían entre lenguajes** (BRE, ERE, PCRE): anclas, `.` y saltos de línea, Unicode, NUL y mayúsculas. JavaScript: `^...$`; Python: `^...\Z`; Ruby: `\A...\z`. **Revisa la documentación** de tu motor.
