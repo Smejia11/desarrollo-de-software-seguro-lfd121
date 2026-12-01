@@ -158,6 +158,61 @@ La validación puede tomar muchas formas, pero el objetivo es siempre el mismo: 
 
 ¿Cómo se hace una validación con allowlist (un patrón lo más estrecho posible)? **En cada entrada**, y **lo que se comprueba depende del tipo de dato**: un número, un texto, una fecha o un JSON tienen reglas distintas, pero **todas las entradas se validan**.
 
+### Validar números
+
+Una entrada muy común es una **secuencia de caracteres que representa un número**. Normalmente se comprueba que esté **entre un mínimo y un máximo**.
+
+| Regla | Detalle |
+| --- | --- |
+| **Comprueba el rango después de convertir** | Conviene revisar algo antes de convertir el texto a número, pero el **rango** se comprueba **después**, para asegurar que el resto del programa **solo vea ese número si está en un rango válido** |
+| **Mínimos habituales: 0 y 1** | Piensa siempre cuál es el mínimo real |
+| **Si debe ser entero, exige que sea entero** | Y rechaza todo lo demás |
+| **Guárdalo en un tipo lo más estrecho posible** | Tipo entero si es entero, sin signo si no admite negativos… Depende del lenguaje: **JavaScript no tiene tipo sin signo** |
+| **Evita aceptar coma flotante** de usuarios no confiables | Si no hay más remedio, cuidado con sus casos especiales: **NaN**, **infinitos**, **cero negativo**, **underflow** y **overflow**. Por ejemplo, **NaN no es igual a ningún valor, ni siquiera a sí mismo** |
+
+> *"Solo se permite un entero entre 0 y 200, ambos incluidos"* es un ejemplo de **allowlist**: defines qué se permite y todo lo demás se rechaza.
+
+#### Las trampas de los números en JavaScript
+
+| Expresión | Resultado | El problema |
+| --- | --- | --- |
+| `Number("")` | `0` | Un campo vacío se convierte en un **cero válido** |
+| `Number(" 12 ")` | `12` | Acepta espacios alrededor |
+| `parseInt("12abc", 10)` | `12` | **Ignora la basura** del final |
+| `Number("1e3")` | `1000` | Acepta notación científica |
+| `Number("0x10")` | `16` | Acepta hexadecimal |
+| `Number("abc")` | `NaN` | Y `NaN === NaN` es **`false`** |
+| `Number("Infinity")` | `Infinity` | Un "número" que no termina nunca |
+| `Object.is(-0, 0)` | `false` | Existe el cero negativo (aunque `-0 === 0` sea `true`) |
+| `2 ** 53 + 1 === 2 ** 53` | `true` | Por encima de `Number.MAX_SAFE_INTEGER` se pierde precisión |
+
+#### Validación con allowlist (probada)
+
+```js
+// Acepta solo enteros escritos de forma "limpia" y dentro del rango [min, max]
+function parseEnteroEnRango(texto, min, max) {
+  // 1. Antes de convertir: solo dígitos, signo opcional, sin ceros a la izquierda ni "-0"
+  if (typeof texto !== 'string' || !/^(0|-?[1-9][0-9]{0,14})$/.test(texto)) return null;
+
+  // 2. Convertir
+  const n = Number(texto);
+
+  // 3. Después de convertir: entero seguro y dentro del rango
+  if (!Number.isSafeInteger(n) || n < min || n > max) return null;
+  return n;
+}
+
+parseEnteroEnRango('150', 0, 200);    // 150
+parseEnteroEnRango('201', 0, 200);    // null (fuera de rango)
+parseEnteroEnRango('12abc', 0, 200);  // null
+parseEnteroEnRango('', 0, 200);       // null
+parseEnteroEnRango('1e3', 0, 200);    // null
+parseEnteroEnRango('12.5', 0, 200);   // null
+parseEnteroEnRango('-0', 0, 200);     // null
+```
+
+Con JSON Schema (ver más abajo) la misma regla es `{ "type": "integer", "minimum": 0, "maximum": 200 }`.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -223,3 +278,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - En Node, valida con **Ajv** (o el esquema de tu framework) y usa `additionalProperties: false` para rechazar campos inesperados.
 - **Allowlist, no denylist**: define qué es legal (lo más estrecho razonable) y rechaza todo lo demás. Si olvidas un caso, el fallo es seguro. **CWE-20**.
 - **Ataca tu propia allowlist**: prueba con valores ilegales típicos (vacío, `../`, metacaracteres, NUL, salto de línea, entradas enormes) y deja algunos como **tests automáticos**. Los **fuzzers** ayudan, pero no garantizan nada.
+- **Números**: comprueba el rango **después** de convertir, exige enteros cuando corresponda y evita la coma flotante. En JavaScript, cuidado con `Number("") === 0`, `parseInt("12abc") === 12`, `NaN` y los enteros mayores que `MAX_SAFE_INTEGER`.
