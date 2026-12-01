@@ -327,6 +327,44 @@ bytes.toString('utf8');                                      // 'Hola�'  → s
 new TextDecoder('utf-8', { fatal: true }).decode(bytes);     // lanza TypeError: datos mal codificados
 ```
 
+### Configuración regional (*locale*)
+
+Interpretar caracteres es más complicado de lo que parece, y mucho depende del **locale**: define el **idioma** del usuario, su **país o región**, sus preferencias de interfaz y probablemente la **codificación**. En Unix/Linux, por ejemplo, el inglés de Australia con UTF-8 es `en_AU.UTF-8`.
+
+El locale afecta a cómo se interpretan los caracteres:
+
+| Aspecto | Cómo influye el locale | Ejemplo en JavaScript |
+| --- | --- | --- |
+| **Ordenación** (*collation*) | Define el orden de los caracteres; las letras con tilde se agrupan distinto según el idioma | `sort()` deja `'árbol'` **después** de `'zorro'`; con `Intl.Collator('es')` queda junto a `'arbol'`. En sueco la `ä` va **después** de la `z`; en alemán, junto a la `a` |
+| **Clasificación de caracteres** | Qué cuenta como "letra". `A-Za-z` cubre todas las letras **solo** en locales ASCII (como `C` o POSIX) | `/^[A-Za-z]+$/` **rechaza** `'Muñoz'`; `/^\p{L}+$/u` lo acepta |
+| **Mayúsculas y minúsculas** | La correspondencia cambia según el idioma, y no siempre es uno a uno | `'ß'.toUpperCase()` da `'SS'`: ¡pasa de 1 a 2 caracteres! |
+
+Si quieres que el programa interprete el texto **igual en todos los sistemas**, usa el locale **"C" (POSIX)**. Ojo: puede **no coincidir** con el idioma o el orden que espera el usuario.
+
+### El problema de la "i" turca
+
+> 💡 La conversión entre mayúsculas y minúsculas es especialmente delicada: algunos idiomas no las tienen, y en los que sí, **la correspondencia cambia según el locale**. La mayúscula de una letra **no es fija**.
+
+En el alfabeto turco (y otras lenguas túrquicas), la **i con punto** y la **ı sin punto** son **letras distintas**, cada una con su mayúscula y su minúscula:
+
+| Letra | Inglés | Turco |
+| --- | --- | --- |
+| `i` → mayúscula | `I` | `İ` (I mayúscula **con punto**) |
+| `I` → minúscula | `i` | `ı` (i minúscula **sin punto**) |
+
+En locales como el turco, **"i" e "I" no son iguales** en una comparación que ignore mayúsculas. Esto ha causado **vulnerabilidades reales**:
+
+```js
+// Un control que compara en minúsculas "según el idioma del usuario"…
+'ADMIN'.toLocaleLowerCase('tr');                 // 'admın'  (con ı sin punto)
+'ADMIN'.toLocaleLowerCase('tr') === 'admin';     // false → el control falla
+
+'i'.localeCompare('I', 'en', { sensitivity: 'base' });   // 0 → iguales en inglés
+'i'.localeCompare('I', 'tr', { sensitivity: 'base' });   // 1 → distintos en turco
+```
+
+> ⚠️ Si quieres saber si dos textos son **equivalentes ignorando mayúsculas**, llama a una rutina que lo haga y **dale el locale que debe usar**. Para identificadores internos (roles, comandos, claves), usa una conversión **independiente del idioma** (`toLowerCase()` sin locale) o, mejor, compara valores exactos.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -396,3 +434,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - Si existe una **librería de validación de confianza** (emails, HTML…), úsala y **configúrala lo más estrecha posible** (por ejemplo, solo `<b>`, `<i>`, `<a href>`). En estructuras compuestas (JSON, XML, CSV), **extrae con una librería y valida cada parte**.
 - **Unicode** asigna un **punto de código** a cada carácter (21 bits). En JavaScript las cadenas son UTF-16: `'😀'.length === 2`, así que `length` y `slice` no cuentan caracteres reales.
 - Usa **UTF-8** y valida que los bytes sean **válidos para la codificación** (en Node, `TextDecoder` con `fatal: true`).
+- El **locale** cambia la **ordenación**, qué es una **letra** (`A-Za-z` no incluye la ñ) y las **mayúsculas/minúsculas**. Caso clásico: la **i turca** (`'I'.toLocaleLowerCase('tr') === 'ı'`). Para comparar ignorando mayúsculas, **indica el locale** explícitamente.
