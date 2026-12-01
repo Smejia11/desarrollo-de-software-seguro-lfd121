@@ -264,6 +264,14 @@ Muchos programas necesitan validar campos de texto cuyas reglas **no están en n
 
 > Al usar librerías de validación, **configúralas siempre de la forma más estrecha posible**: acepta solo los formatos, etiquetas y atributos que tu programa de verdad necesita.
 
+## Texto, Unicode y configuración regional
+
+Con frecuencia recibes **texto** como entrada, directamente o dentro de una estructura más grande. Aquí, texto es simplemente **una secuencia de caracteres**.
+
+Si viene de una fuente no confiable, hay que validarlo con cuidado, y para eso primero hay que entender **qué es realmente el texto**. Sorprende cuántos desarrolladores nunca aprendieron mucho sobre texto, aunque es uno de los tipos de datos más comunes.
+
+> ⚠️ Incluso pequeños malentendidos sobre cómo se representa el texto pueden causar **fallos de validación**, **bugs de seguridad** o **interpretaciones distintas** entre sistemas.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
