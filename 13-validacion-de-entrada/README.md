@@ -1657,6 +1657,14 @@ Algunos sistemas dependen del **arranque seguro** (o mecanismos similares) para 
 
 > 🗒️ **Nota del curso:** la mala configuración de seguridad es tan común en aplicaciones web que fue el **n.º 6 del OWASP Top 10 de 2017** y el **n.º 5 en 2021** (en 2025 sube al **A02**). [**CWE-276**](https://cwe.mitre.org/data/definitions/276.html) (*Incorrect Default Permissions*) es el **n.º 19 del CWE Top 25 de 2021**.
 
+## Mejorar la disponibilidad teniendo en cuenta las entradas
+
+Como se vio antes, suele ser **difícil garantizar la disponibilidad** en todas las circunstancias. Por ejemplo, si un sistema es accesible desde Internet, un atacante puede lanzar un **DDoS** (*Distributed Denial of Service*) a gran escala que **agote los recursos** del servicio.
+
+Pero si se trata la disponibilidad como un problema de **gestión de riesgos** ([nota 07](../07-gestion-de-riesgos/README.md)), la situación no es tan grave. El objetivo es **reducir el riesgo** de DoS, es decir, su **probabilidad** o su **impacto**. La probabilidad baja si el ataque es más **difícil**, más **arriesgado** o más **costoso en recursos** para el atacante.
+
+> La disponibilidad consiste en **gestionar el riesgo**, no en eliminarlo: haz que los ataques sean **más difíciles, más arriesgados y más caros** para el atacante.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
