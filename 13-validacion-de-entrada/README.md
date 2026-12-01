@@ -1160,6 +1160,76 @@ celdaCsv('con "comillas"');// "con ""comillas"""
 
 > 🗒️ Esta vulnerabilidad está catalogada como **CWE-1236** (*Improper Neutralization of Formula Elements in a CSV File*).
 
+## Validar subidas de archivos
+
+A veces los programas necesitan aceptar **archivos subidos** de tipos especiales (por ejemplo, imágenes). Si tu programa lo permite:
+
+1. **Limita** las subidas a **tipos de archivo concretos**.
+2. Verifica que cada archivo **sea realmente** del tipo esperado según:
+   - su **tipo MIME**, y
+   - su **contenido**, **no solo la extensión** del nombre.
+
+### Restricciones en el nombre del archivo
+
+- **Limita qué caracteres** se permiten. Los **alfanuméricos** suelen ser seguros; cualquier otro, sobre todo **`/` y `\`**, puede dar problemas (por ejemplo, *path traversal* con `../../`). Permite solo los que **sepas con certeza** que son seguros.
+- Cuando sea posible, define una **allowlist de extensiones aprobadas** y acepta solo esas.
+
+### Por qué el contenido importa más que la extensión
+
+El nombre y el MIME (`Content-Type`) **los manda el cliente**: el atacante puede poner `foto.png` y `image/png` a un script PHP. El **contenido**, en cambio, revela el tipo real: casi todos los formatos empiezan por unos bytes fijos, llamados **bytes mágicos** (*magic bytes*).
+
+| Tipo | Bytes mágicos al inicio |
+| --- | --- |
+| PNG | `89 50 4E 47 0D 0A 1A 0A` |
+| JPEG | `FF D8 FF` |
+| PDF | `25 50 44 46 2D` (`%PDF-`) |
+
+```js
+// Validación de una subida: nombre, tamaño, contenido real, MIME y extensión deben coincidir (probado)
+const FIRMAS = {
+  'image/png':       { ext: ['png'],        bytes: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] },
+  'image/jpeg':      { ext: ['jpg', 'jpeg'], bytes: [0xFF, 0xD8, 0xFF] },
+  'application/pdf': { ext: ['pdf'],        bytes: [0x25, 0x50, 0x44, 0x46, 0x2D] },
+};
+
+const tipoReal = (buf) =>
+  Object.keys(FIRMAS).find((mime) => FIRMAS[mime].bytes.every((b, i) => buf[i] === b)) ?? null;
+
+function validarArchivo({ nombreOriginal, mimeDeclarado, buffer }, { maxBytes = 5 * 1024 * 1024 } = {}) {
+  if (buffer.length === 0 || buffer.length > maxBytes) return 'tamaño no permitido';
+  const m = /^[A-Za-z0-9_-]{1,100}\.([a-z0-9]{1,5})$/.exec(nombreOriginal.toLowerCase());
+  if (!m) return 'nombre no permitido';
+  const real = tipoReal(buffer);
+  if (!real) return 'tipo de contenido no permitido';
+  if (real !== mimeDeclarado) return 'el MIME declarado no coincide con el contenido';
+  if (!FIRMAS[real].ext.includes(m[1])) return 'la extensión no coincide con el contenido';
+  return 'OK';
+}
+```
+
+| Archivo subido | MIME declarado | Resultado |
+| --- | --- | --- |
+| `foto.png` (PNG real) | `image/png` | ✅ OK |
+| `contrato.pdf` (PDF real) | `application/pdf` | ✅ OK |
+| `foto.png` (en realidad, código PHP) | `image/png` | ❌ tipo de contenido no permitido |
+| `foto.jpg` (en realidad, PNG) | `image/jpeg` | ❌ el MIME no coincide con el contenido |
+| `../../etc/passwd.png` | `image/png` | ❌ nombre no permitido |
+| `foto.png.exe` | `image/png` | ❌ nombre no permitido (doble extensión) |
+| archivo vacío | `image/png` | ❌ tamaño no permitido |
+
+### Buenas prácticas adicionales
+
+| Práctica | Por qué |
+| --- | --- |
+| **Genera tú el nombre** con el que se guarda (`crypto.randomUUID() + '.png'`) | El nombre original es entrada no confiable; guárdalo aparte solo como dato |
+| **Guarda fuera de la carpeta pública** del servidor web (o en Azure Blob Storage) | Que un archivo subido nunca pueda **ejecutarse** en el servidor |
+| Al servirlo, fija `Content-Type` y añade `Content-Disposition: attachment` y `X-Content-Type-Options: nosniff` | Que el navegador no lo interprete como HTML o script |
+| **Limita el tamaño** en la propia librería de subida (por ejemplo, `limits.fileSize` en `multer`) | Que no consuman memoria ni disco sin control |
+
+> Comprobar los bytes mágicos no es infalible: existen archivos **políglotas** (válidos como dos formatos a la vez). Por eso se combina con las prácticas anteriores: aunque se cuele algo raro, **no se ejecuta**.
+
+> 🗒️ **Nota del curso:** las subidas sin restricción son tan comunes que fueron el **n.º 16 del CWE Top 25 de 2019**: [**CWE-434**](https://cwe.mitre.org/data/definitions/434.html) (*Unrestricted Upload of File with Dangerous Type*).
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -1243,3 +1313,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **Deserialización insegura**: lo más seguro es no aceptar objetos serializados de fuentes no confiables. Si hace falta: **formatos sin ejecución de código** (JSON) + **autenticar antes de deserializar** (firma, HMAC) + **validar**. Cuidado con la **prototype pollution** en JavaScript. **CWE-502**.
 - **XML**: verifica como mínimo que esté **bien formado**, y si puedes, que sea **válido** según un esquema que **elijas tú**. Desactiva las **entidades externas (XXE)**, que permiten leer archivos y hacer SSRF, y compruébalo en los tests. JSON no tiene este problema. **CWE-611**.
 - **CSV**: Excel y LibreOffice **ejecutan** las celdas que empiezan por `=`, `+`, `-` o `@` (inyección de fórmulas). Valida **cada columna según su tipo** al leer, y **neutraliza** (prefijo `'`) al exportar. **CWE-1236**.
+- **Subidas de archivos**: allowlist de tipos y extensiones, nombres solo alfanuméricos (nada de `/` ni `\`), y comprobar el **contenido real** (bytes mágicos), no solo la extensión o el MIME declarado. Genera tú el nombre y guarda fuera de la carpeta pública. **CWE-434**.
