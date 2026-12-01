@@ -913,6 +913,79 @@ Costo en el caso normal: **100 validaciones válidas en ~31 ms** (unos 0,3 ms ca
 
 > 💡 Si te llegan muchos reportes de ReDoS, **comprueba que la regex procese entrada no confiable** antes de tratarlos como críticos (ver *"ReDoS 'vulnerabilities' and misaligned incentives"*, de Enosuchblog).
 
+## Deserialización insegura
+
+No aceptes a ciegas formatos de datos complejos: asegúrate de que aceptar entrada de una fuente no confiable **no cause un problema de seguridad**.
+
+**Deserializar** es convertir una secuencia (de bytes o caracteres) en un **formato interno**, lo que puede crear varios objetos. Pasa sobre todo al **leer datos de la red o del almacenamiento**. Si la fuente no es confiable, el atacante puede enviar una secuencia manipulada:
+
+| Problema | Ejemplo |
+| --- | --- |
+| **Valores inesperados** | Una cookie estructurada dice `admin=n`; el atacante la cambia a `admin=y`. Si el programa la acepta a ciegas, **el atacante pasa a ser administrador** |
+| **Ejecución de código** | Deserializar puede **crear clases o instancias**, o **llamar a métodos elegidos por el atacante** con sus argumentos. Es especialmente peligroso en formatos pensados para guardar objetos arbitrarios, como **`pickle` de Python**, que ejecuta código automáticamente en ciertos casos al deserializar |
+
+> 💡 **La solución más segura es no aceptar objetos serializados de fuentes no confiables.**
+
+### En Node.js
+
+| Caso | Riesgo |
+| --- | --- |
+| `JSON.parse` | **No ejecuta código** (es un formato de datos primitivos), pero **sí acepta valores inesperados**: `{"admin": true}` |
+| *Prototype pollution* | `JSON.parse('{"__proto__": {...}}')` crea una clave `__proto__`. Si después haces un **merge recursivo ingenuo** con ese objeto, contaminas `Object.prototype` y **todos los objetos** heredan la propiedad (comprobado: `({}).esAdmin` pasa a ser `true`) |
+| Paquetes como `node-serialize` | Permitían **ejecutar código** al deserializar (CVE-2017-5941). **No los uses con datos no confiables** |
+
+### Cómo defenderse
+
+#### 1. Usa formatos de serialización seguros
+
+Si tienes que aceptar objetos serializados de fuentes no confiables, usa formatos que **no permitan ejecutar código**, por ejemplo los que solo admiten **tipos primitivos** (como JSON).
+
+- Esto evita el problema de la **ejecución de código**, pero **no** el de los **valores inesperados**.
+- Por eso, después hay que **validar** la entrada con las técnicas de esta nota (por ejemplo, JSON Schema con `additionalProperties: false`, que además bloquea `__proto__`).
+
+#### 2. Autentica antes de deserializar
+
+A veces se puede evitar el ataque con una **comprobación de autenticidad**: en el fondo, **convertir datos no confiables en confiables**. Antes de deserializar, verifica que los datos vienen de una fuente de confianza con:
+
+- Una **firma digital**
+- Un **código de autenticación de mensajes** (**MAC**, como HMAC)
+- **Cifrado autenticado** o una medida similar
+
+Es muy común en aplicaciones web: el servidor manda datos al cliente (por ejemplo, en una **cookie**) y luego los recibe de vuelta. Es seguro **siempre que el servidor verifique la integridad antes de deserializar**, para que el atacante no pueda crearlos ni alterarlos.
+
+```js
+// Cookie firmada con HMAC: se verifica ANTES de hacer JSON.parse (probado)
+const crypto = require('node:crypto');
+const SECRETO = process.env.COOKIE_SECRET;
+
+function firmar(obj) {
+  const datos = Buffer.from(JSON.stringify(obj)).toString('base64url');
+  const mac = crypto.createHmac('sha256', SECRETO).update(datos).digest('base64url');
+  return `${datos}.${mac}`;
+}
+
+function verificar(token) {
+  const [datos, mac] = String(token).split('.');
+  if (!datos || !mac) return null;
+  const esperado = crypto.createHmac('sha256', SECRETO).update(datos).digest();
+  const recibido = Buffer.from(mac, 'base64url');
+  if (recibido.length !== esperado.length || !crypto.timingSafeEqual(recibido, esperado)) return null;
+  return JSON.parse(Buffer.from(datos, 'base64url').toString('utf8'));   // solo si la firma es válida
+}
+
+// Si el atacante cambia {"admin": false} por {"admin": true}, la firma deja de coincidir → null
+```
+
+> En la práctica, para esto se usan soluciones probadas: las **cookies firmadas** de `cookie-parser` o `express-session`, o **JWT** verificados con `jwt.verify()`. Es justo lo que **le faltaba al lab SecureBank**: la cookie `uid` no estaba firmada.
+
+#### 3. Restringir los tipos (con precaución)
+
+Algunos recomiendan permitir deserializar **solo ciertas clases**. Pero con los años se han encontrado **muchas formas de saltarse** esta técnica. Sirve como **hardening** o para detectar errores pronto, pero **no debe ser la única defensa**.
+
+> ⚙️ **Defensa en profundidad:** combina formatos seguros, autenticación y validación. Cada una cubre una debilidad distinta; juntas, si una falla, otra impide que el atacante convierta datos no confiables en un riesgo.
+
+> 🗒️ **Nota del curso:** la deserialización insegura fue el **n.º 8 del OWASP Top 10 de 2017** y está en el CWE Top 25 (n.º 13 en 2021 y n.º 23 en 2019): [**CWE-502**](https://cwe.mitre.org/data/definitions/502.html) (*Deserialization of Untrusted Data*). También forma parte de **A08:2021** (*Software and Data Integrity Failures*), que sigue como **A08:2025**. Puede ser más difícil de encontrar, pero una vez encontrada puede dar **control total del sistema** al atacante.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -993,3 +1066,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **Pruebas negativas**: incluye en los tests automáticos entradas que **deben rechazarse**. Detectan anclas y paréntesis que faltan.
 - **ReDoS**: algunas regex tardan un tiempo **exponencial** con entradas maliciosas (por ejemplo, `^(a+)+$`). Los motores **NFA** (como el de JavaScript) son vulnerables; los **DFA** no. En Node, una regex lenta **bloquea todo el servidor**. Limita la longitud **antes** de aplicar la regex.
 - **Evitar ReDoS**: reescribir el patrón sin cuantificadores anidados, **limitar la longitud** antes, motor DFA (`re2`), **timeout** (en Node, con `vm`) y no ejecutar regex de atacantes. ReDoS solo es real si procesa **entrada no confiable**.
+- **Deserialización insegura**: lo más seguro es no aceptar objetos serializados de fuentes no confiables. Si hace falta: **formatos sin ejecución de código** (JSON) + **autenticar antes de deserializar** (firma, HMAC) + **validar**. Cuidado con la **prototype pollution** en JavaScript. **CWE-502**.
