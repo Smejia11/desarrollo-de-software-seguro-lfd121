@@ -592,6 +592,55 @@ Esto importa mucho: **si escribir la validación es demasiado difícil, a menudo
 
 > 💡 Ojo: las regex se crearon para **buscar** patrones de texto, no para **validar** entradas contra un patrón. Son excelentes para validar, pero hay **algunas cosas que hay que saber** para usarlas bien con ese fin.
 
+### Anclas: que coincida **toda** la entrada
+
+El problema clave: por defecto, la mayoría de las implementaciones **buscan** el patrón **en cualquier parte** del texto. Para validar no queremos buscar: queremos saber si **toda la entrada coincide exactamente** con el patrón.
+
+> La pregunta correcta es: **"¿Este texto coincide exactamente con este patrón?"**. Si no coincide, **se rechaza**. Y como en toda validación, el patrón debe ser **lo más restrictivo posible**.
+
+La forma habitual de exigirlo es usar **anclas**:
+
+| Ancla | Dónde va | Significado |
+| --- | --- | --- |
+| `^` (a veces `\A`) | Al **principio** del patrón | Coincide con el **inicio** |
+| `$` (a veces `\z`) | Al **final** del patrón | Coincide con el **final** |
+
+Con las dos anclas, **toda la entrada** debe cumplir el patrón.
+
+| Patrón | Texto | Resultado | Por qué |
+| --- | --- | --- | --- |
+| `ca[brt]` | `abdicate` | ✅ coincide ❌ | Sin anclas: basta con que **contenga** "cat". **No sirve para validar** |
+| `^ca[brt]$` | `abdicate` | ❌ no coincide ✅ | Toda la entrada debe ser exactamente `cab`, `car` o `cat` |
+| `^ca[brt]$` | `cat` | ✅ coincide | |
+| `^ca[brt]` | `catastrofe` | ✅ coincide ❌ | Falta el ancla final: solo exige que **empiece** así |
+| `ca[brt]$` | `xxcat` | ✅ coincide ❌ | Falta el ancla inicial: solo exige que **termine** así |
+
+#### Cuidado: las anclas cambian según la implementación y las opciones
+
+En algunas implementaciones, según las opciones:
+
+- `^` puede significar "inicio de **cualquier línea**" en vez de "inicio del texto".
+- `$` puede significar "final de **cualquier línea**" en vez de "final del texto".
+
+Como las notaciones varían, **hay que conocer tu sistema de regex concreto**. En JavaScript:
+
+| Caso | Resultado | Lección |
+| --- | --- | --- |
+| `/^ca[brt]$/.test('<script>\ncat')` | `false` ✅ | Sin la bandera `m`, `^` y `$` son el inicio y el final **del texto** |
+| `/^ca[brt]$/m.test('<script>\ncat')` | `true` ❌ | Con la bandera **`m`** (multilínea), `^` y `$` valen para **cada línea**: el `<script>` de la primera línea se cuela. **No uses `m` para validar** |
+| `/\Acat\z/.test('cat')` | `false` ❌ | **JavaScript no tiene `\A` ni `\z`**: sin la bandera `u`, los toma como las letras "A" y "z". Usa `^` y `$` |
+
+> En otros lenguajes es distinto: en **Ruby**, `^` y `$` son siempre de línea (hay que usar `\A` y `\z`), y en **Python** o **Perl**, `$` también acepta un salto de línea al final. Por eso la regla es: **conoce tu implementación**.
+
+```js
+// ✅ Patrón para validar en JavaScript: anclado, sin bandera m, lo más estrecho posible
+const PLACA = /^[A-Z]{3}[0-9]{3}$/;
+
+PLACA.test('ABC123');           // true
+PLACA.test('xxABC123yy');       // false
+PLACA.test('ABC123\n<script>'); // false
+```
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -666,3 +715,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **Suplantación visual**: cadenas distintas que se ven iguales (`paypa1`, `а` cirílica, ómicron griega, marcas bidireccionales). La normalización no lo resuelve todo; para identificadores críticos, usa una **allowlist estrecha** y detecta la mezcla de alfabetos y los caracteres bidi.
 - **Validar texto**, como mínimo: **UTF-8 válido** + **longitud** dentro de límites. Los **nombres** de personas son difíciles: no seas demasiado estricto. Para listas cortas, usa un **conjunto de valores permitidos**; para el resto, **expresiones regulares**.
 - **Regex básicas**: letras y dígitos literales, `[...]` conjuntos, `.` cualquier carácter, `*` 0 o más, `+` 1 o más, `?` 0 o 1, `( )` grupos. Por defecto **buscan en cualquier parte**: para validar hay que **anclar** con `^` y `$`.
+- **Anclas**: para validar, el patrón debe empezar con `^` y terminar con `$`, para que coincida **toda** la entrada. En JavaScript, **sin la bandera `m`** (con `m` valen por línea) y sin `\A`/`\z` (no existen en JS).
