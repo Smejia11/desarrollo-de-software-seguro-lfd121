@@ -1521,6 +1521,92 @@ execFile(process.execPath, ['tarea.js'], {
 
 > 🗒️ **Nota del curso:** la ruta de búsqueda no confiable es tan común que fue el **n.º 22 del CWE Top 25 de 2019**: [**CWE-426**](https://cwe.mitre.org/data/definitions/426.html) (*Untrusted Search Path*). El n.º 34 cubre el relacionado **elemento de ruta de búsqueda no controlado**, [**CWE-427**](https://cwe.mitre.org/data/definitions/427.html).
 
+## Valores por defecto seguros y arranque seguro
+
+Hay un conjunto especial de entradas que se usan al arrancar: la **información de configuración**, que puede ser **crítica para la seguridad**.
+
+Los sistemas modernos tienen muchos componentes, y tu software probablemente será **una pequeña parte** de algo mucho más grande. **No esperes que la gente lea con cuidado tu documentación: no lo hará.** En su lugar, **haz que sea fácil usar tu software de forma segura**.
+
+### Configuración segura
+
+| Práctica | Detalle |
+| --- | --- |
+| **Arranca de forma segura** | El software debe ser **seguro por defecto**. Si no hay configuración, haz lo seguro, normalmente **denegar el acceso** |
+| **Ejemplos seguros** | La gente **copia y pega** los ejemplos. Las configuraciones y el código de ejemplo deben ser seguros. No crees ejemplos que **permitan acceso a todos**, salvo que ese sea de verdad el uso normal |
+| **Comentarios claros** | Haz los ejemplos tan restrictivos como sea razonable, con **muchos comentarios claros** para que el administrador entienda qué hace cada parte |
+| **Simplifica** | Si un ejemplo seguro es demasiado complicado de explicar, tu configuración o tu API son **demasiado complejas** o tienen **malos valores por defecto**. No arregles solo la documentación: **arregla el código** para que sea fácil de usar de forma segura |
+
+```js
+// ❌ Inseguro por defecto: sin configuración, todo abierto
+const corsOrigin = process.env.CORS_ORIGIN || '*';
+const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
+
+// ✅ Seguro por defecto: sin configuración, nada abierto (o no arranca)
+const corsOrigin = process.env.CORS_ORIGIN ?? false;          // false = CORS desactivado
+const adminPassword = process.env.ADMIN_PASSWORD;             // obligatoria (ver comprobaciones abajo)
+```
+
+### De dónde sacar la configuración
+
+**Obtén la configuración (sobre todo si puede contener código) de una fuente confiable**, no de un usuario no confiable.
+
+| Tipo de aplicación | Fuente confiable | Cuidado con |
+| --- | --- | --- |
+| **Aplicación de escritorio** | El directorio del usuario o una carpeta de configuración dentro de él (`$HOME/.config`) | **El directorio actual**: el usuario pudo haber descomprimido ahí datos de un atacante |
+| **Aplicación web en el servidor** | Solo configuración y código de **fuentes confiables** (sus directorios locales, Key Vault, secretos de Kubernetes) | Descargar configuración o código de sitios externos |
+| **Aplicación web en el cliente** | Lo que permita la **CSP** (*Content Security Policy*) | Cargar recursos desde cualquier origen |
+
+> ⚠️ Trata las fuentes de configuración como **superficie de ataque**: incluso archivos que parecen confiables pueden haber sido manipulados.
+
+### Comprobar al arrancar que los supuestos de seguridad siguen siendo ciertos
+
+Al arrancar, o incluso **periódicamente**, comprueba que tus **supuestos de seguridad siguen siendo válidos**, y **detente** si no lo son. Por ejemplo:
+
+- Si accedes a **archivos privados**, que **no** sean legibles por el grupo ni por todos.
+- Si es una aplicación web, que se use **HTTPS (TLS)**.
+
+Algunas comprobaciones no valen la pena (son demasiado difíciles), pero **incluso unas pocas** pueden detectar y evitar problemas graves.
+
+```js
+// Comprobaciones de seguridad al arrancar (probado): si algo falla, la aplicación NO arranca
+const fs = require('node:fs');
+
+function comprobarArranque(config) {
+  const errores = [];
+
+  for (const clave of ['DATABASE_URL', 'JWT_SECRET']) {
+    if (!config[clave]) errores.push(`Falta ${clave}`);
+  }
+  if (config.JWT_SECRET && config.JWT_SECRET.length < 32) errores.push('JWT_SECRET demasiado corto');
+
+  if (config.TLS_KEY_PATH) {
+    const modo = fs.statSync(config.TLS_KEY_PATH).mode & 0o777;
+    if (modo & 0o077) errores.push(`${config.TLS_KEY_PATH} tiene permisos ${modo.toString(8)}: debe ser 600 o 400`);
+  }
+
+  if (config.NODE_ENV === 'production' && !String(config.PUBLIC_URL).startsWith('https://')) {
+    errores.push('En producción PUBLIC_URL debe usar https://');
+  }
+  return errores;
+}
+
+const errores = comprobarArranque(process.env);
+if (errores.length) {
+  console.error('Configuración insegura, no se arranca:\n- ' + errores.join('\n- '));
+  process.exit(1);
+}
+```
+
+| Configuración | Resultado |
+| --- | --- |
+| Todo correcto | ✅ Arranca |
+| Sin `JWT_SECRET` | ❌ Falta JWT_SECRET |
+| `JWT_SECRET='admin123'` | ❌ Demasiado corto |
+| Clave privada con permisos `644` | ❌ Debe ser 600 o 400 |
+| `PUBLIC_URL` con `http://` en producción | ❌ Debe usar https |
+
+> Incluso unas comprobaciones automáticas mínimas al arrancar pueden **revelar errores de configuración** o **evitar exposiciones inesperadas**.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -1610,3 +1696,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - Las herramientas detectan mal los fallos de autorización: **prueba que todas las rutas rechacen lo no autorizado** y mantén la implementación **revisable**. **Target (2013)**: entraron con credenciales de un proveedor y llegaron lejos por una **segmentación débil**.
 - **Rutas de búsqueda** (`PATH`, `NODE_PATH`…): que el atacante no pueda controlarlas; detecta al arrancar entradas **vacías** o `.`; al concatenar, **solo añade el separador si ya hay texto**; usa **rutas completas** al ejecutar programas. **CWE-427**.
 - **Variables de entorno**: en programas **setuid/setgid** pueden venir del atacante. Mejor no escribirlos; si hace falta, **borra todo el entorno** y fija solo una **allowlist**. En Node, al lanzar procesos hijos, pasa un `env` mínimo (cuidado con `NODE_OPTIONS`). **CWE-426**.
+- **Arranque seguro**: seguro por defecto (sin configuración, **denegar**), **ejemplos seguros** (la gente copia y pega), configuración solo de **fuentes confiables**, y **comprobaciones al arrancar** (secretos presentes, permisos de archivos, HTTPS) que **detienen** la aplicación si fallan.
