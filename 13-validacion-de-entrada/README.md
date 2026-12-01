@@ -717,6 +717,45 @@ La **prioridad** del `|` es la estándar, pero **no es la que mucha gente espera
 /^(?:particular|publico)$/
 ```
 
+### Pruebas negativas
+
+Siempre debes saber **qué no debe aceptar** tu software, y usar algunos de esos ejemplos como **tests automáticos** para confirmar que la validación funciona.
+
+Esto es **especialmente importante con regex**: es fácil escribir una que **parece correcta** pero acepta sin querer entradas que no debería.
+
+> 💡 Incluye **casos de prueba negativos** (entradas que el sistema debe **rechazar**) en tus tests automáticos. Probar con entradas válidas e inválidas detecta errores sutiles, como **anclas o paréntesis que faltan**, antes de que lleguen a producción.
+
+```js
+// validaciones.test.js — Jest (casos probados)
+const USO   = /^(particular|publico)$/;
+const PLACA = /^[A-Z]{3}[0-9]{3}$/;
+
+describe('USO', () => {
+  test.each(['particular', 'publico'])('acepta %p', (v) => expect(USO.test(v)).toBe(true));
+
+  test.each([
+    '',                       // vacío
+    'particularX',            // detecta un ancla final que falte
+    'Xpublico',               // detecta un ancla inicial que falte
+    'DROP TABLE; publico',    // detecta el error de prioridad del "|"
+    'particular\npublico',    // detecta el uso de la bandera m
+    'PARTICULAR',             // mayúsculas no permitidas
+    'particular ',            // espacio al final
+  ])('rechaza %p', (v) => expect(USO.test(v)).toBe(false));
+});
+
+describe('PLACA', () => {
+  test.each(['ABC123', 'XYZ999'])('acepta %p', (v) => expect(PLACA.test(v)).toBe(true));
+
+  test.each([
+    'abc123', 'ABC12', 'ABC1234', 'xABC123', 'ABC123\n', 'ABC-123',
+    'ＡBC123',                 // "A" de ancho completo (Unicode)
+  ])('rechaza %p', (v) => expect(PLACA.test(v)).toBe(false));
+});
+```
+
+> Si alguien cambia `USO` por el patrón con el error, `/^particular|publico$/`, el test `rechaza "DROP TABLE; publico"` **falla** y lo detecta antes del despliegue. Para eso sirven las pruebas negativas.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -794,3 +833,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **Anclas**: para validar, el patrón debe empezar con `^` y terminar con `$`, para que coincida **toda** la entrada. En JavaScript, **sin la bandera `m`** (con `m` valen por línea) y sin `\A`/`\z` (no existen en JS).
 - **Las regex varían entre lenguajes** (BRE, ERE, PCRE): anclas, `.` y saltos de línea, Unicode, NUL y mayúsculas. JavaScript: `^...$`; Python: `^...\Z`; Ruby: `\A...\z`. **Revisa la documentación** de tu motor.
 - **Alternativas**: `^aa|bb$` significa "empieza por aa **o** termina en bb". Para validar, agrupa siempre: `^(aa|bb)$`.
+- **Pruebas negativas**: incluye en los tests automáticos entradas que **deben rechazarse**. Detectan anclas y paréntesis que faltan.
