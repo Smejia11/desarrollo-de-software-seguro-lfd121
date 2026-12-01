@@ -877,6 +877,33 @@ app.get('/parts',
 | `123` (no es texto) | ❌ `Debe ser texto` |
 | `/^(a+)+$/` con 40 `a` + `!` | ❌ `La validación tardó demasiado`, cortado a los ~51 ms, y se **registra el evento** |
 
+#### Versión más robusta: la regex en un *worker thread*
+
+`vm` corta la regex, pero **mientras corre** (hasta `timeoutMs`) **sigue bloqueando el hilo principal**. Con muchas peticiones maliciosas seguidas, cada una congela el servidor ese tiempo. Con un **worker thread**, la regex corre **en otro hilo**: el event loop principal sigue libre y, si se pasa del tiempo, **se termina el worker** y se crea uno nuevo.
+
+Archivos: [`ejemplos/regexEnWorker.js`](ejemplos/regexEnWorker.js) (el validador para `.custom()`, ahora **asíncrono**) y [`ejemplos/regexWorker.js`](ejemplos/regexWorker.js) (el código que corre en el worker).
+
+```js
+const { regexConTimeoutWorker } = require('./ejemplos/regexEnWorker');
+
+app.get('/parts',
+  query('id').custom(regexConTimeoutWorker(/^[A-Z]{2}-[0-9]+-[0-9]+$/, { timeoutMs: 50, maxLength: 80 })),
+  handler);
+```
+
+**Medido con 10 ataques `/^(a+)+$/` seguidos** (timeout de 50 ms), contando cuántas veces pudo ejecutarse un `setInterval` de 5 ms mientras tanto:
+
+| Versión | Duración | Ticks del event loop | Interpretación |
+| --- | --- | --- | --- |
+| `vm` | ~505 ms | **0** de ~101 | El servidor quedó **congelado** medio segundo |
+| *worker thread* | ~526 ms | **101** de ~105 | El servidor siguió **respondiendo con normalidad** |
+
+Costo en el caso normal: **100 validaciones válidas en ~31 ms** (unos 0,3 ms cada una, por el envío de mensajes entre hilos).
+
+> Detalle encontrado al probarlo: `worker.unref()` hay que llamarlo **después** de registrar los listeners de `message`; si no, el puerto queda referenciado y el proceso nunca termina (problema en tests de Jest).
+
+> En producción, en vez de un solo worker, conviene un **pool** de workers, por ejemplo con **Piscina**, que admite cancelar tareas con `AbortSignal`.
+
 ### Contexto: no todo reporte de ReDoS es una vulnerabilidad real
 
 - ReDoS **solo** es una vulnerabilidad real cuando la regex corre en un **sistema de confianza** y procesa **entrada no confiable**.
