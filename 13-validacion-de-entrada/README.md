@@ -18,6 +18,39 @@ Al terminar, deberías poder:
 6. Explicar los **valores por defecto seguros** y el **arranque seguro**.
 7. **Mejorar la disponibilidad** teniendo en cuenta las entradas.
 
+## Fundamentos de la validación de entrada
+
+Algunas entradas vienen de **usuarios no confiables**, y esas entradas (como mínimo) **deben validarse antes de usarse**.
+
+### Por qué vale la pena
+
+| Beneficio | Explicación |
+| --- | --- |
+| **Más difícil de atacar** | Si los datos inválidos no entran al programa, al atacante le cuesta mucho más explotarlo |
+| **Menos bugs** | Muchos errores nacen de datos que el código no esperaba |
+| **Programa más simple** | Si rechazas los datos mal formados **de inmediato**, no necesitas código extra para manejar esos casos especiales después: ahorras tiempo y reduces errores sutiles |
+
+```js
+// ✅ Validar en la frontera: el resto del código puede confiar en los datos
+app.post('/cotizaciones', (req, res) => {
+  if (!validarCotizacion(req.body)) return res.status(400).json({ error: 'Datos inválidos' });
+  return crearCotizacion(req.body);   // aquí ya no hacen falta comprobaciones defensivas por todas partes
+});
+```
+
+### ¿Y la entrada de usuarios de confianza?
+
+También puede ser buena idea validarla: **incluso los usuarios de confianza se equivocan**, y detectar el error pronto hace el sistema más fiable. Pero hay debate sobre **cuánto** validar:
+
+| A favor | En contra |
+| --- | --- |
+| Evita errores costosos, incluso de usuarios con experiencia | Si se dedica demasiado tiempo a validar entradas de confianza, se retrasa otro trabajo importante |
+| | A veces los usuarios de confianza necesitan **flexibilidad** para hacer cosas inusuales ante imprevistos |
+
+> **Recomendación:** cuando no lleve demasiado tiempo, haz **al menos algo** de validación también sobre la entrada de usuarios de confianza.
+
+El curso se centra en validar la entrada de **usuarios no confiables**, pero las mismas técnicas sirven para la entrada de confianza.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
