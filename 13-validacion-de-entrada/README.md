@@ -1465,7 +1465,61 @@ execFile('/usr/bin/convert', ['entrada.png', 'salida.jpg']);   // no depende de 
 
 > Estas prácticas **limitan dónde busca** tu aplicación sus dependencias y reducen el riesgo de cargar código malicioso.
 
-> 🗒️ Esta vulnerabilidad es **CWE-427** (*Uncontrolled Search Path Element*), la misma categoría que la confusión de dependencias.
+### Variables de entorno en programas privilegiados
+
+Muchos valores de configuración, incluidas las rutas de búsqueda, llegan por **variables de entorno**.
+
+- Algunos entornos, como el **JavaScript del navegador**, no tienen variables de entorno.
+- En casi todos los demás (cliente y servidor) existen y **suelen considerarse confiables**: solo las fija quien tiene autorización para hacerlo.
+
+**El caso especial: programas `setuid` y `setgid`.** Los sistemas tipo Unix (Linux, macOS) permiten ejecutar programas con **privilegios elevados**:
+
+| Tipo | Se ejecuta con los privilegios de… |
+| --- | --- |
+| **setuid** | Su **dueño**, no de quien lo ejecuta |
+| **setgid** | Su **grupo**, no de los grupos de quien lo ejecuta |
+
+Estos programas **heredan muchas entradas de fuentes potencialmente no confiables**: el directorio actual y las **variables de entorno**, que en este caso **puede fijarlas el atacante**.
+
+> 💡 Muchas veces lo más seguro es **no escribir programas setuid/setgid**: los sistemas modernos rara vez los necesitan.
+
+Las variables de entorno son especialmente traicioneras: hay muchos enfoques inseguros **que parecen seguros**, y como normalmente se confía en ellas, muchos desarrolladores no están preparados para el caso en que vienen de una fuente no confiable.
+
+#### Si tienes que escribir un programa setuid/setgid
+
+Debe **protegerse de todas las entradas peligrosas**, incluidos el directorio actual y las variables de entorno:
+
+1. **Extrae solo** las variables que el programa necesita de verdad.
+2. **Valida** esos valores con cuidado.
+3. **Borra todas las demás** y fija solo las conocidas y seguras (incluidos los valores seguros que se den al arrancar).
+
+Borrar todas las variables suele ser fácil: poner la variable global **`environ`** a un puntero nulo o su equivalente (está definida en [POSIX](https://pubs.opengroup.org/onlinepubs/9699919799/functions/environ.html)). Hazlo **al principio, antes de crear hilos**.
+
+> **No basta con quitar unas cuantas variables**: el atacante puede crear una estructura de variables extraña, y hay **demasiadas variables peligrosas** (como `LD_LIBRARY_PATH`) como para intentar quitarlas una a una. Es otro caso de **allowlist en vez de denylist**: solo las pocas variables que necesitas, con sus valores permitidos, y nada más. **Incluido `PATH`.**
+
+#### El mismo principio en Node.js: procesos hijos
+
+Node.js casi nunca se usa para programas setuid, pero el principio aplica cada vez que tu aplicación **lanza un proceso hijo**: por defecto, el hijo **hereda todas** las variables de entorno. Y Node tiene su propia variable peligrosa, equivalente a `LD_LIBRARY_PATH`: **`NODE_OPTIONS`**, que puede **cargar código** en cualquier proceso `node`.
+
+```js
+const { execFile } = require('node:child_process');
+
+// ❌ Hereda todo el entorno: si alguien controla NODE_OPTIONS (por ejemplo, '--require /tmp/evil.js'),
+//    su código se ejecuta dentro del proceso hijo
+execFile(process.execPath, ['tarea.js']);
+
+// ✅ Allowlist: el hijo solo recibe las variables necesarias, con valores seguros
+execFile(process.execPath, ['tarea.js'], {
+  env: { PATH: '/usr/bin:/bin', LANG: 'C.UTF-8' },
+});
+```
+
+| Prueba | Resultado |
+| --- | --- |
+| Hijo heredando `process.env` con `NODE_OPTIONS='--require /tmp/evil.js'` | ❌ Se ejecutó el código del atacante **antes** del programa legítimo (en el sandbox de prueba, **como root**) |
+| Hijo con `env` en allowlist | ✅ Solo recibió `PATH` y `LANG`; el código del atacante **no** se ejecutó |
+
+> 🗒️ **Nota del curso:** la ruta de búsqueda no confiable es tan común que fue el **n.º 22 del CWE Top 25 de 2019**: [**CWE-426**](https://cwe.mitre.org/data/definitions/426.html) (*Untrusted Search Path*). El n.º 34 cubre el relacionado **elemento de ruta de búsqueda no controlado**, [**CWE-427**](https://cwe.mitre.org/data/definitions/427.html).
 
 ## Validar formatos de datos: JSON
 
@@ -1555,3 +1609,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **I&A**: usa servicios reconocidos, valida la identidad antes de usarla, responde siempre **"login fallido"** sin revelar si el usuario existe (ni por el mensaje ni por el tiempo), soporta **MFA**, permite **gestores de contraseñas**, pide la contraseña actual al cambiarla y **avisa** de los cambios. **CWE-287/306**.
 - Las herramientas detectan mal los fallos de autorización: **prueba que todas las rutas rechacen lo no autorizado** y mantén la implementación **revisable**. **Target (2013)**: entraron con credenciales de un proveedor y llegaron lejos por una **segmentación débil**.
 - **Rutas de búsqueda** (`PATH`, `NODE_PATH`…): que el atacante no pueda controlarlas; detecta al arrancar entradas **vacías** o `.`; al concatenar, **solo añade el separador si ya hay texto**; usa **rutas completas** al ejecutar programas. **CWE-427**.
+- **Variables de entorno**: en programas **setuid/setgid** pueden venir del atacante. Mejor no escribirlos; si hace falta, **borra todo el entorno** y fija solo una **allowlist**. En Node, al lanzar procesos hijos, pasa un `env` mínimo (cuidado con `NODE_OPTIONS`). **CWE-426**.
