@@ -1004,6 +1004,78 @@ A veces un programa debe aceptar **estructuras de datos complejas** como **XML, 
 
 > 💡 Aunque uses librerías de confianza, **la validación sigue siendo responsabilidad tuya**. Supón siempre que los datos externos pueden estar **mal formados o ser maliciosos**, por común que sea el formato.
 
+## Validar XML
+
+Muchos datos y mensajes se codifican en **XML** (*Extensible Markup Language*), que además es la base de otros formatos como **SOAP** (*Simple Object Access Protocol*).
+
+### Bien formado vs válido
+
+Son dos términos que se confunden a menudo:
+
+| | **Bien formado** (*well-formed*) | **Válido** (*valid*) |
+| --- | --- | --- |
+| **Qué significa** | Cumple las **reglas de sintaxis**: toda etiqueta abierta se cierra, los elementos están bien anidados… | Cumple un **esquema** concreto, que define qué etiquetas se permiten, cómo se anidan y qué elementos son obligatorios |
+| **¿Obligatorio?** | **Como mínimo**, verifica que el XML esté bien formado. Hay librerías para eso, y las aplicaciones solo deberían aceptar XML bien formado | Un esquema riguroso funciona como **allowlist**: validarlo antes de aceptar el XML ayuda a contrarrestar ataques |
+
+- **Nunca dejes que el atacante elija el esquema**: decide tú qué esquemas son aceptables y usa esos.
+- Si no hay esquema y solo necesitas extraer una **pequeña parte** del XML, puede que no valga la pena crear uno (pero valida lo que extraes).
+
+### XXE: entidades externas de XML
+
+Si usas XML, hay una vulnerabilidad común que **tienes** que contrarrestar: **XXE** (*XML External Entities*).
+
+XML admite **referencias externas** que se cargan **automáticamente** al cargar el documento original. Pueden apuntar a **cualquier archivo o URL**, así que un atacante puede enviar un XML que haga que tu servidor **cargue otros archivos o URLs** y los coloque dentro del documento.
+
+Esta función existe por una razón, y algunos sistemas dependen de ella legítimamente. Pero **muchos desarrolladores no saben que existe**, y eso ha causado muchas vulnerabilidades.
+
+```xml
+<!DOCTYPE letter [
+  <!ENTITY part1 SYSTEM "http://www.example.com/part1.xml">     <!-- carga una URL: posible SSRF -->
+  <!ENTITY part2 SYSTEM "../../../secrets/part2.xml">           <!-- lee un archivo del servidor -->
+]>
+<building>
+  &part1; &part2;    <!-- aquí se inserta el contenido de esas referencias -->
+</building>
+```
+
+| Lo que puede lograr el atacante | Cómo |
+| --- | --- |
+| **Leer archivos del servidor** | Con una entidad que apunte a una ruta local (`../../../secrets/...`, `/etc/passwd`) |
+| **SSRF** | Con una entidad que apunte a una URL interna (lo mismo que viste en el lab SecureBank) |
+| **Denegación de servicio** | Con entidades que se expanden unas a otras de forma exponencial (el ataque conocido como *billion laughs*) |
+
+### Cómo prevenirlo
+
+Regla general: **no aceptes referencias externas sin comprobar** de fuentes no confiables. Opciones:
+
+| Solución | Detalle |
+| --- | --- |
+| **Configurar el lector de XML para ignorar o rechazar las referencias externas** | Como la mayoría de las aplicaciones no usan entidades externas, suele ser **lo más fácil**. **Comprueba en tus tests automáticos que siguen ignorándose** (una actualización de la librería podría cambiarlo) |
+| **Prohibir o comprobar con allowlist** cada referencia externa antes de usarla | Para los casos que sí las necesitan |
+| **No usar XML** (ni formatos basados en XML, como SOAP) | Formatos como **JSON** no tienen este mecanismo, así que **no pueden tener este problema** |
+
+En Node.js, según la documentación de cada librería (no lo he ejecutado aquí):
+
+| Librería | Comportamiento |
+| --- | --- |
+| `fast-xml-parser` | No resuelve entidades externas: el riesgo principal es aceptar XML que no validas después |
+| `libxmljs2` | La opción **`noent: true`** activa la sustitución de entidades: **no la actives** con XML no confiable. Añade también `nonet: true` para impedir accesos a la red |
+
+```js
+// Test de regresión: el parser debe seguir ignorando las entidades externas
+test('no resuelve entidades externas (XXE)', () => {
+  const xml = `<?xml version="1.0"?>
+    <!DOCTYPE x [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
+    <x>&xxe;</x>`;
+  const resultado = JSON.stringify(parsearXml(xml));   // tu función que envuelve al parser
+  expect(resultado).not.toContain('root:');            // si apareciera, estaría leyendo el archivo
+});
+```
+
+Más información: [OWASP — XML External Entities (XXE)](https://owasp.org/www-project-top-ten/2017/A4_2017-XML_External_Entities_(XXE).html).
+
+> 🗒️ **Nota del curso:** XXE fue el **n.º 4 del OWASP Top 10 de 2017** y está en el CWE Top 25 (n.º 17 en 2019 y n.º 23 en 2021): [**CWE-611**](https://cwe.mitre.org/data/definitions/611.html) (*Improper Restriction of XML External Entity Reference*). En el OWASP Top 10 de 2021 se integró en *Security Misconfiguration*, que en 2025 es **A02**.
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
@@ -1085,3 +1157,4 @@ app.post('/cotizaciones', express.json({ limit: '10kb' }), (req, res) => {
 - **ReDoS**: algunas regex tardan un tiempo **exponencial** con entradas maliciosas (por ejemplo, `^(a+)+$`). Los motores **NFA** (como el de JavaScript) son vulnerables; los **DFA** no. En Node, una regex lenta **bloquea todo el servidor**. Limita la longitud **antes** de aplicar la regex.
 - **Evitar ReDoS**: reescribir el patrón sin cuantificadores anidados, **limitar la longitud** antes, motor DFA (`re2`), **timeout** (en Node, con `vm`) y no ejecutar regex de atacantes. ReDoS solo es real si procesa **entrada no confiable**.
 - **Deserialización insegura**: lo más seguro es no aceptar objetos serializados de fuentes no confiables. Si hace falta: **formatos sin ejecución de código** (JSON) + **autenticar antes de deserializar** (firma, HMAC) + **validar**. Cuidado con la **prototype pollution** en JavaScript. **CWE-502**.
+- **XML**: verifica como mínimo que esté **bien formado**, y si puedes, que sea **válido** según un esquema que **elijas tú**. Desactiva las **entidades externas (XXE)**, que permiten leer archivos y hacer SSRF, y compruébalo en los tests. JSON no tiene este problema. **CWE-611**.
