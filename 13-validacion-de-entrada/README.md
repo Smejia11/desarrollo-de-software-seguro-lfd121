@@ -1076,6 +1076,19 @@ Más información: [OWASP — XML External Entities (XXE)](https://owasp.org/www
 
 > 🗒️ **Nota del curso:** XXE fue el **n.º 4 del OWASP Top 10 de 2017** y está en el CWE Top 25 (n.º 17 en 2019 y n.º 23 en 2021): [**CWE-611**](https://cwe.mitre.org/data/definitions/611.html) (*Improper Restriction of XML External Entity Reference*). En el OWASP Top 10 de 2021 se integró en *Security Misconfiguration*, que en 2025 es **A02**.
 
+## Validar HTML
+
+Para aceptar HTML, normalmente puedes **apoyarte en una librería**:
+
+1. Dale una **lista de etiquetas permitidas** (por ejemplo, `<p>`) y de **atributos permitidos** (por ejemplo, `href`).
+2. Todo lo que **no** esté permitido se **elimina o se rechaza**.
+
+Así desaparecen las etiquetas peligrosas como `<script>` que vengan de fuera (siempre que **no incluyas** etiquetas peligrosas en tu lista).
+
+> La clave en la práctica: usa una librería con **valores por defecto seguros**. Si solo permites `<p>`, `<i>` y `<b>`, y atributos seguros como `id`, **el daño posible queda muy limitado**.
+
+Ejemplo con `sanitize-html` en la sección [Usar librerías de validación](#usar-librerías-de-validación).
+
 ## Validar formatos de datos: JSON
 
 ### Por qué JSON es seguro por defecto
