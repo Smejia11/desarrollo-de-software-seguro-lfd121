@@ -345,6 +345,44 @@ always-auth=true
 
 > 🗒️ **Nota del curso:** la confusión de dependencias es un caso especial de **CWE-427** (*Uncontrolled Search Path Element*), n.º 34 del CWE Top 25 de 2021. Depender de plugins, librerías o módulos de fuentes no confiables, o de CDN poco fiables, entra en **A08:2021** del OWASP Top 10, *Software and Data Integrity Failures* (en el Top 10:2025 sigue como **A08:2025**).
 
+## Actualizar el software reutilizado
+
+En la práctica tendrás **muchos componentes reutilizados**, y habrá que **actualizarlos** de vez en cuando. A veces aparecerá una vulnerabilidad en alguno: necesitas **enterarte rápido** y estar **preparado para actualizar rápido**. Por eso hay que gestionar bien los componentes reutilizados.
+
+| Práctica | Qué significa | En un proyecto Node.js |
+| --- | --- | --- |
+| **Usar herramientas para rastrear y actualizar** | Gestores de paquetes, control de versiones (Git), herramientas de build y **tests automáticos**, para saber **exactamente qué versión** tienes de cada componente y actualizar rápido | `package.json` + `package-lock.json` en Git; `npm ls`; una buena suite de Jest para actualizar sin miedo |
+| **Depender solo de interfaces documentadas y con soporte** | Usar solo interfaces y comportamientos **documentados**, y evitar los **obsoletos**: así puedes actualizar cuando haga falta | No importar rutas internas de un paquete (`paquete/lib/interno.js`); atender los avisos de *deprecated* |
+| **Contar con que habrá que actualizar** | No es realista suponer que nunca habrá que actualizar rápido. Espera tener que actualizar los componentes **y la plataforma** | Planear las actualizaciones de versión de Node.js (LTS) y de las imágenes base |
+| **Evitar forks locales** | No modifiques un OSS creando tu propia copia ("fork local"): integrar después las correcciones de seguridad de versiones nuevas se vuelve cada vez más difícil. Si necesitas cambios, **trabaja con el proyecto original** (*upstream*) para que los incluya en la versión oficial | Enviar un PR al proyecto original; si hace falta un arreglo temporal, documentarlo y quitarlo cuando el upstream lo publique |
+| **Mantener los componentes relativamente al día** | Si un componente queda **muy desactualizado**, reemplazar una versión vulnerable por una corregida puede ser **extremadamente difícil** (saltos de varias versiones con cambios incompatibles) | `npm outdated`; actualizaciones pequeñas y frecuentes con Dependabot o Renovate |
+| **Vigilar las vulnerabilidades** | Monitorear todas las versiones que usas para saber si se descubre una vulnerabilidad pública. Se ve más adelante en **Análisis de Composición de Software (SCA)** | `npm audit` en el pipeline; alertas de Dependabot |
+
+```bash
+npm outdated          # qué dependencias tienen versiones nuevas
+npm audit             # cuáles tienen vulnerabilidades conocidas
+npm audit fix         # aplica las correcciones compatibles
+```
+
+> Actualizar el software reutilizado **no es una tarea de una sola vez**: es una responsabilidad continua que depende de buenas herramientas, de la colaboración con los proyectos originales y de una vigilancia constante.
+
+## Historia real: Equifax (2017)
+
+| Fecha | Qué pasó |
+| --- | --- |
+| **6 de marzo de 2017** | Se corrige una **vulnerabilidad crítica** en **Apache Struts**, un programa muy usado. La prensa la difunde ampliamente |
+| Después del 6 de marzo | Apache, el US CERT y el Departamento de Seguridad Nacional de EE. UU. **avisan a Equifax** y le dan instrucciones para aplicar la corrección. Equifax **no actualiza** |
+| **13 de mayo de 2017** | Los atacantes **explotan esa vulnerabilidad**, entran en las bases de datos y roban información de los consumidores, **más de dos meses** después de que Equifax debió aplicar el parche |
+| **29 de julio de 2017** | Equifax por fin aplica el parche |
+
+**El impacto**, según el testimonio de Bruce Schneier ante el Congreso de EE. UU. ([fuente](https://www.schneier.com/blog/archives/2017/11/me_on_the_equif.html)):
+
+- Unos **145,5 millones de personas en EE. UU.**, cerca del **44 %** de la población, quedaron afectadas.
+- Los atacantes obtuvieron justo el tipo de datos que permite **suplantar a las víctimas** ante bancos, tarjetas de crédito, aseguradoras y compañías telefónicas.
+- Las víctimas quedaron con **mayor riesgo de robo de identidad durante años**, y quienes lo sufren pasan meses o años limpiando su nombre y su historial crediticio.
+
+> Lección: la vulnerabilidad **ya estaba corregida** y Equifax **había sido avisado**. El problema no fue técnico, sino de **proceso**: no estar preparado para actualizar rápido.
+
 ## Historia real: typosquatting con `jeIlyfish` y `python3-dateutil` (2019)
 
 El **1 de diciembre de 2019**, el desarrollador alemán **Lukas Martini** descubrió dos librerías maliciosas en **PyPI** (el repositorio de paquetes de Python) que hacían **typosquatting** y **robaban las claves privadas SSH y GPG** de los desarrolladores que las usaban.
@@ -371,3 +409,5 @@ PyPI eliminó ambas librerías **el mismo día** en que se le avisó (fuente: Ca
 - Descarga **del sitio oficial y por `https`**, considera **esperar unos días** antes de instalar, **verifica firmas** (sigstore, `npm audit signatures`) y evita el **pipe-to-shell** salvo en entornos aislados y desechables.
 - Depender de **recursos externos en tiempo de ejecución** te ata a su disponibilidad: usa proveedores reputados y **SRI**.
 - **Confusión de dependencias**: el atacante publica en un registro público un paquete con el mismo nombre que uno interno y una versión mayor. Prevención: **un solo feed**, **scopes** (`@miempresa`) mapeados al feed privado, **priorizar feeds** y **lockfile con hashes** (`npm ci`). **CWE-427**, **OWASP A08**.
+- **Actualizar es continuo**: rastrea versiones (lockfile en Git), usa solo interfaces documentadas, **evita forks locales** (contribuye upstream), mantente **relativamente al día** y **vigila vulnerabilidades** (SCA).
+- **Equifax (2017)**: el parche de Apache Struts existía y lo avisaron, pero no actualizaron en más de dos meses → unos 145 millones de afectados.
