@@ -450,6 +450,12 @@ PyPI eliminó ambas librerías **el mismo día** en que se le avisó (fuente: Ca
 
 > Lección: un solo carácter cambiado basta. Por eso hay que **verificar la autenticidad** de cada dependencia, y por eso un paquete aparentemente limpio puede ser peligroso por **lo que arrastra**.
 
+## Cierre del capítulo
+
+Estos son solo **consejos**, no una lista exhaustiva. Es una suerte tener tanto software bueno para reutilizar: **sin él, el desarrollo moderno sería imposible**. Pero el software reutilizado tiene algunas trampas de seguridad, y las prácticas de este capítulo ayudan a evitar muchas de ellas.
+
+> **Reutilizar es poderoso, pero conlleva responsabilidad.** Mantente atento, mantente actualizado y trata **cada dependencia como parte de tu frontera de seguridad**.
+
 ## Ideas clave
 
 - La mayor parte de un producto de software es **software reutilizado**: su seguridad es tu seguridad.
