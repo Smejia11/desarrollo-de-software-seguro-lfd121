@@ -263,6 +263,71 @@ Puedes sufrir estos problemas **aunque programes en un lenguaje memory-safe**: t
 2. **Doble liberación** (*double free*).
 3. La categoría general de los **comportamientos indefinidos**.
 
+## Lecturas y escrituras fuera de límites (*buffer overflow*)
+
+Una de las vulnerabilidades más comunes: una lectura o escritura que se sale **fuera de los límites** de la memoria, en código sin seguridad de memoria. Son frecuentes y **fáciles de explotar**. Se conocen desde hace mucho: Aleph One (Elias Levy) explicó en detalle cómo explotarlas en *Smashing the Stack for Fun and Profit* (**1996**).
+
+| CWE | Debilidad | Top 25 2021 | Top 25 2019 |
+| --- | --- | --- | --- |
+| [CWE-787](https://cwe.mitre.org/data/definitions/787.html) | Escritura fuera de límites | **#1** | #12 |
+| [CWE-125](https://cwe.mitre.org/data/definitions/125.html) | Lectura fuera de límites | #3 | #5 |
+| [CWE-119](https://cwe.mitre.org/data/definitions/119.html) | Restricción incorrecta de operaciones dentro de los límites de un búfer (el problema general) | #17 | **#1** |
+
+### ¿Qué es un búfer y qué pasa si te sales?
+
+Casi todos los programas guardan resultados intermedios en zonas de memoria llamadas **búferes**. Leer y escribir **dentro** del búfer está bien. El problema es salirse:
+
+```c
+char x[10];   // índices válidos: 0 a 9
+...
+x[i] = y;     // ¿y si i vale 10, -1 o 5000?
+```
+
+Cada lenguaje lo maneja distinto:
+
+| Comportamiento | Qué pasa | Ejemplos |
+| --- | --- | --- |
+| **Redimensionar** | El array crece automáticamente para que el valor quepa | JavaScript (`arr[50] = 1` agranda el array), Perl, PHP |
+| **Error** | Se lanza un error (normalmente una excepción) | Java (`ArrayIndexOutOfBoundsException`), Python (`IndexError`), C#, Rust (*panic*) |
+| **Acceso inseguro** | La operación **se acepta** y se convierte en una posible vulnerabilidad | C, C++, ensamblador; y Rust/C#/Ada con las comprobaciones desactivadas |
+
+### Comportamiento indefinido en C
+
+En C, leer o escribir fuera de un búfer (por índice o por puntero) es **comportamiento indefinido**: si se ejecuta, el código puede hacer **cualquier cosa**, incluso algo sin relación, **en cualquier momento**. Lecturas recomendadas:
+
+- Raph Levien, *With Undefined Behavior, Anything is Possible* (2018).
+- Raymond Chen, *Undefined behavior can result in time travel* (2014).
+- John Regehr, *A Guide to Undefined Behavior in C and C++*, partes 1-3 (2010).
+
+En la práctica, sin seguridad de memoria:
+
+- Una **escritura** fuera del búfer suele **corromper estructuras internas**: puede sobrescribir variables locales o **cambiar qué código se ejecuta cuando la función retorna** (la dirección de retorno).
+- Una **lectura** fuera del búfer puede **revelar información interna**, incluidos **secretos** de los que depende la seguridad (claves, mecanismos de *hardening*). Ejemplo famoso: **Heartbleed** (OpenSSL, 2014).
+- Los compiladores de C/C++ pueden generar **código máquina impredecible**, porque **asumen que eso nunca ocurre**.
+
+Los atacantes llevan **décadas** perfeccionando estos *exploits* porque son comunes y llevan rápido a ataques devastadores.
+
+### Nombres de los ataques
+
+El más común: escribir más allá del final de un array → **desbordamiento de búfer clásico** (*classic buffer overflow*).
+
+| Dónde está el búfer | Nombre del ataque |
+| --- | --- |
+| En la **pila** (*stack*), p. ej. una variable local | ***Stack smashing*** |
+| En el ***heap*** (reservado antes con `new` o `malloc`) | ***Heap smashing*** |
+
+```mermaid
+flowchart TD
+    A["char buf[10] en la pila"] --> B["El atacante envía 50 bytes"]
+    B --> C["Se escriben más allá de buf"]
+    C --> D["Sobrescriben variables locales<br/>y la dirección de retorno"]
+    D --> E["Al retornar, la función salta<br/>al código del atacante"]
+```
+
+CWE relacionados: [CWE-119](https://cwe.mitre.org/data/definitions/119.html) (restricción incorrecta de operaciones dentro de los límites de un búfer) y [CWE-118](https://cwe.mitre.org/data/definitions/118.html) (acceso incorrecto a un recurso indexable, "error de rango").
+
+> En Node: JavaScript es memory-safe (leer fuera de un array da `undefined`, escribir lo agranda). Pero `Buffer.allocUnsafe()` devuelve memoria **sin inicializar** que puede contener datos viejos (secretos): usa `Buffer.alloc()` salvo que vayas a sobrescribirla toda.
+
 ## Ideas clave
 
 - Validar la entrada no basta: los datos de origen no confiable siguen siendo peligrosos mientras se procesan.
@@ -279,3 +344,4 @@ Puedes sufrir estos problemas **aunque programes en un lenguaje memory-safe**: t
 - Confusión de tipos (CWE-843): usar un dato como si fuera de otro tipo. En Express: arrays en la query y objetos en el body donde esperabas strings → comprueba el tipo.
 - C y C++ no son memory-safe; Rust, C# y Ada lo son salvo que se desactive (`unsafe`, `pragma Suppress`). ~70 % de las vulnerabilidades de Microsoft (2006-2018) fueron de seguridad de memoria.
 - La seguridad de memoria es parte del comportamiento indefinido (el sistema no garantiza nada). Aunque tu lenguaje sea seguro, puedes heredar estos fallos del código C/C++ al que llamas (runtime, addons nativos).
+- Lecturas/escrituras fuera de límites: CWE-787 fue el #1 del Top 25 de 2021. Según el lenguaje: se redimensiona, da error, o (C/C++) se acepta como comportamiento indefinido → corrupción de memoria, fuga de secretos, ejecución de código. *Stack smashing* (pila) y *heap smashing* (heap).
