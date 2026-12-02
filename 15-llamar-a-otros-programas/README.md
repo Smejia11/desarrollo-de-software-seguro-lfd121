@@ -221,6 +221,36 @@ await Author.find({ lastname: String(lastname) }); // o rechazar si no es string
 
 Lo seguro pasa a ser **lo que ocurre por defecto**: menos errores peligrosos, código más claro y más compatible.
 
+### Ejemplos en distintos lenguajes
+
+Están disponibles en casi todas partes; lo que cambia es la API y la **sintaxis de los marcadores** según el lenguaje, la librería y la base de datos.
+
+| Lenguaje | Librería | Marcador | Ejemplo |
+| --- | --- | --- | --- |
+| **Python** | Librerías que siguen la **PEP 249** (DB-API 2.0); su atributo `paramstyle` indica la sintaxis | `?` en `sqlite3` | `cur.execute("insert into test(d, ts) values (?, ?)", (today, now))` |
+| **Go** | Paquete estándar `database/sql` | `?` | `rows, err := db.Query("SELECT * FROM album WHERE artist = ?", artist)` |
+| **Node/JS** | `node-postgres` (`pg`) | `$1`, `$2`… | ver abajo |
+| **C** | `libpq` de PostgreSQL | `$1`, `$2`… | ver abajo |
+
+```js
+// node-postgres (interfaz con callback)
+const text = 'INSERT INTO users(name, email) VALUES($1, $2) RETURNING *';
+const values = ['brianc', 'brian.m.carlson@gmail.com'];
+client.query(text, values, (err, res) => { /* ... */ });
+```
+
+**C con libpq (PostgreSQL)**
+
+| Función | Qué hace | ¿Segura con datos no confiables? |
+| --- | --- | --- |
+| `PQexec` | Ejecuta directamente un comando que es un único string | ❌ Si concatenas datos |
+| `PQexecParams` | **Sentencia parametrizada**: marcadores `$1`, `$2`… y los valores van como parámetros aparte en la misma llamada | ✅ |
+| `PQprepare` + `PQexecPrepared` | **Sentencia preparada**: `PQprepare` envía la plantilla a la BD para prepararla; luego `PQexecPrepared` pasa los valores y la ejecuta | ✅ |
+
+> **Distinta sintaxis, misma protección:** sea cual sea el lenguaje o la base de datos, todas logran lo mismo: **mantener los datos no confiables separados del SQL ejecutable**.
+
+Más ejemplos para muchos lenguajes y frameworks: [OWASP Query Parameterization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Query_Parameterization_Cheat_Sheet.html) y [Bobby Tables](https://bobby-tables.com/).
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
