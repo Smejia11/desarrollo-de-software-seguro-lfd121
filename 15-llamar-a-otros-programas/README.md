@@ -190,6 +190,37 @@ El fallo de fondo: **lo inseguro es lo que pasa por defecto**. Si hay que acorda
 
 > Inyección SQL: [CWE-89](https://cwe.mitre.org/data/definitions/89.html), **#6** del CWE Top 25 en 2021 y en 2019. Como caso de inyección, forma parte del **#1** del OWASP Top 10 de 2017.
 
+## La solución: sentencias parametrizadas y preparadas
+
+Casi todos los lenguajes tienen al menos una librería que soporta **sentencias parametrizadas** (*parameterized statements*) y/o **sentencias preparadas** (*prepared statements*). La consulta se escribe con **marcadores** (`?`, `$1`, `:nombre`) y los datos se envían **por separado**: el motor nunca los interpreta como SQL.
+
+| Ventaja | Por qué |
+| --- | --- |
+| **Más simple y fiable** | La librería se encarga de manejar los datos por ti, así que es más fácil de usar y mucho más probable que esté bien |
+| **Más fácil de mantener** | El código queda más limpio y legible |
+| **Compatible con distintos motores SQL** | Muchas librerías absorben automáticamente las diferencias de sintaxis entre sistemas de bases de datos |
+
+```java
+// Java (JDBC): sentencia preparada
+PreparedStatement ps = conn.prepareStatement(
+    "select * from authors where lastname = ?");
+ps.setString(1, search_lastname);   // "Fred' OR 'a'='a" se busca como texto literal
+ResultSet rs = ps.executeQuery();
+```
+
+```js
+// Node + PostgreSQL (pg)
+await db.query('SELECT * FROM authors WHERE lastname = $1', [lastname]);
+
+// Node + MySQL (mysql2)
+await db.execute('SELECT * FROM authors WHERE lastname = ?', [lastname]);
+
+// MongoDB (Mongoose): no hay SQL, pero hay que forzar el tipo para evitar {"$ne": ""}
+await Author.find({ lastname: String(lastname) }); // o rechazar si no es string
+```
+
+Lo seguro pasa a ser **lo que ocurre por defecto**: menos errores peligrosos, código más claro y más compatible.
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -199,3 +230,4 @@ El fallo de fondo: **lo inseguro es lo que pasa por defecto**. Si hay que acorda
 - Los metacaracteres (`"`, `'`, `;`, `|`…) cambian cómo se interpretan los datos; si el atacante los mete y no se escapan perfectamente → inyección (CWE-74 y sus casos: SQL CWE-89, comandos del SO CWE-78, código CWE-94). Para enviar datos de forma segura: sanear, escapar o normalizar, con librerías probadas.
 - Inyección SQL (SQLi): concatenar datos del atacante en una consulta permite que una comilla cierre el string y lo demás se ejecute como SQL (`Fred' OR 'a'='a` devuelve toda la tabla).
 - No construyas consultas concatenando ni con plantillas (template strings de JS, f-strings, interpolación): inseguro por defecto. Escapar a mano cada valor tampoco: alguien se olvidará. Heartland (2007-08): una SQLi acabó en robo de tarjetas y 145 M USD.
+- La solución a la SQLi: sentencias parametrizadas/preparadas (`?`, `$1`): los datos van separados del SQL. Son más simples, fiables, mantenibles y compatibles entre motores.
