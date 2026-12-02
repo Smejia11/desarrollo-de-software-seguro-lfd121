@@ -498,6 +498,75 @@ Por eso muchos expertos recomiendan **evitar C y C++ cuando el código tiene que
 
 > En JavaScript no hay comportamiento indefinido al estilo C: `Number.MAX_SAFE_INTEGER + 2` da un resultado incorrecto pero **definido** (pérdida de precisión). Para enteros grandes usa `BigInt`.
 
+## Desbordamiento de enteros (*integer overflow*)
+
+Calcular enteros es muy común (por ejemplo, sumar 1 a un contador), pero **ningún ordenador maneja infinitos dígitos**. Muchos lenguajes usan un **número fijo de bits** para sus enteros, así que los valores mínimo y máximo son mucho menores de lo que el ordenador podría representar.
+
+Si un atacante logra que un cálculo **se salga del rango** del tipo (desbordamiento hacia arriba, *overflow*, o hacia abajo, *underflow*), puede provocar un comportamiento impredecible y una **vulnerabilidad**. Es relativamente común porque los desarrolladores olvidan que los enteros tienen límites.
+
+### Cómo lo maneja cada lenguaje
+
+| Lenguaje | Qué pasa al salirse del rango |
+| --- | --- |
+| **C y C++, enteros con signo** (`int`) | **Comportamiento indefinido**: el programa puede hacer cualquier cosa. Debes asegurarte de que el atacante no pueda provocarlo |
+| **C y C++, enteros sin signo** | **Dan la vuelta** (*wrap around*): el máximo + 1 suele ser **0** |
+| **Otros lenguajes con enteros de tamaño fijo** (Java, C#, Go…) | Con y sin signo **dan la vuelta**. Si el atacante lo provoca y tu código no lo maneja, puede ser un problema grave |
+| **Lenguajes de precisión arbitraria** (Python, Ruby, Scheme) | Pasan automáticamente a formatos de **"números grandes"**. Muchos otros lenguajes los ofrecen como librería o tipo (`BigInt`, `BigInteger`), pero hay que pedirlos |
+| **JavaScript** | No tiene enteros: usa **punto flotante** y solo representa enteros exactos hasta **2⁵³** |
+
+Sobre los números grandes:
+- No son infinitos (no hay memoria infinita), pero **reducen mucho** el riesgo.
+- A menudo, al superar el espacio disponible se lanza una **excepción**, y el programa debe manejarla.
+- Problema común: al **llamar a código de otro lenguaje**, el número grande se convierte a un formato de ancho fijo que **no cabe**, y vuelve el problema.
+
+### El caso especial de JavaScript
+
+La especificación (ECMAScript) **no tiene enteros**: son números de punto flotante. Más allá de 2⁵³ pasan cosas raras, y algunos operadores solo trabajan con rangos más pequeños (de -2³¹ a 2³¹-1, o de 0 a 2¹⁶-1). **Valida la entrada antes de usarlos.**
+
+```js
+const max = 2 ** 53;
+max + 1 === max;              // true: sumar 1 no cambia nada
+(2 ** 31) | 0;                // -2147483648: los operadores de bits usan 32 bits con signo
+(2 ** 32) >>> 0;              // 0: da la vuelta en 32 bits sin signo
+String.fromCharCode(65536 + 65); // 'A': solo usa 16 bits (0 a 2¹⁶-1)
+Number.isSafeInteger(n);      // ✅ comprueba que n sea un entero exacto
+```
+
+> Cuando intercambies números entre lenguajes (p. ej. JSON entre Node y Java, o un ID de 64 bits de una base de datos), verifica que la conversión no **pierda precisión ni trunque**. Un número "seguro" en un lenguaje puede desbordarse en otro.
+
+### La defensa: validación de entrada
+
+La forma más simple de evitar estas vulnerabilidades es **validar la entrada**:
+
+- Impón **mínimos y máximos** a toda entrada numérica no confiable.
+- **Detecta y maneja** los desbordamientos antes o después de los cálculos.
+
+Si validas bien, ninguna operación aritmética debería producir un desbordamiento peligroso.
+
+### Caso real: NetUSB ([CVE-2021-45608](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2021-45608))
+
+El módulo del kernel **KCodes NetUSB**, usado por muchísimos fabricantes de routers, tenía un desbordamiento de enteros:
+
+1. Recibía del cliente (no confiable) una **longitud**.
+2. Le **sumaba 0x11** y reservaba esa cantidad de memoria.
+3. Si la longitud era enorme (todos los bits a 1, `0xFFFFFFFF`), la suma **daba la vuelta** y quedaba un número **pequeño** (`0xFFFFFFFF + 0x11 = 0x10` = 16 bytes).
+4. Luego copiaba los datos en ese búfer **demasiado pequeño** → **desbordamiento de búfer** → ejecución remota de código en millones de routers.
+
+```mermaid
+flowchart LR
+    A["Atacante: longitud = 0xFFFFFFFF"] --> B["longitud + 0x11<br/>da la vuelta → 0x10"]
+    B --> C["Reserva solo 16 bytes"]
+    C --> D["Copia los datos enormes"]
+    D --> E["Desbordamiento de búfer<br/>(RCE)"]
+```
+
+Lecciones:
+- **Comprueba si hay vuelta** (*wraparound*) cuando uses datos del atacante, sobre todo para decidir **tamaños** o **rangos**.
+- **Valida siempre los datos no confiables**: no había ninguna razón para aceptar una petición de reserva tan grande.
+- **Mínimo privilegio**: el módulo escuchaba en la **WAN** (Internet) en vez de solo en la **LAN**. Limitar el acceso a lo necesario reduce la probabilidad y el impacto de una vulnerabilidad.
+
+> CWE-190 (desbordamiento o vuelta de enteros): #12 en el Top 25 de 2021 y #8 en 2019.
+
 ## Ideas clave
 
 - Validar la entrada no basta: los datos de origen no confiable siguen siendo peligrosos mientras se procesan.
@@ -520,3 +589,4 @@ Por eso muchos expertos recomiendan **evitar C y C++ cuando el código tiene que
 - Sin gestión automática de memoria (C `free`, C++ `delete`): no liberar → memory leak (disponibilidad); liberar dos veces (double free, CWE-415) o usar tras liberar (use after free, CWE-416, #7 del Top 25) → el atacante puede tomar el control. Libera exactamente una vez y pon el puntero a `NULL`.
 - Cumple la especificación del lenguaje y no dependas de comportamientos no especificados (orden de evaluación de argumentos, orden de hilos) ni de lo que hace hoy tu compilador.
 - Comportamiento indefinido = el estándar no garantiza nada = posible vulnerabilidad (hoy o tras una actualización). C tiene cientos: punteros nulos (CWE-476), desbordamiento de enteros con signo (CWE-190)… Mitiga con sanitizers (`-fsanitize=address,undefined`) y flags como `-fwrapv`, pero lo mejor es un lenguaje sin comportamiento indefinido.
+- Los enteros tienen límites: en C/C++ el desbordamiento con signo es indefinido y el sin signo da la vuelta; en Java/C#/Go da la vuelta; Python/Ruby usan números grandes; JavaScript solo es exacto hasta 2⁵³ y sus operadores de bits usan 32 bits. Defensa: validar mínimos y máximos y detectar desbordamientos (NetUSB: longitud + 0x11 dio la vuelta → búfer pequeño → RCE).
