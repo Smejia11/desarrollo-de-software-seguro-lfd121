@@ -347,6 +347,46 @@ CREATE PROCEDURE BuscarAutor @apellido NVARCHAR(50) AS
 
 Más información: la documentación de tu librería, el [OWASP Query Parameterization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Query_Parameterization_Cheat_Sheet.html#stored-procedure-examples) y el [OWASP SQL Injection Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html).
 
+## Cuando no se puede parametrizar: listas blancas y mapeos
+
+Hay situaciones en las que las sentencias parametrizadas **no sirven**: muchas APIs solo permiten reemplazar **valores** SQL, no **nombres de tablas**, **nombres de columnas** ni la **dirección de ordenación** (`ASC`/`DESC`).
+
+En esos casos quizá tengas que **concatenar**. Si lo haces:
+
+- **Valida con una lista blanca** (*allowlist*) para que solo pasen valores concretos y seguros: normalmente una **lista corta de valores permitidos**, o como mucho una expresión simple que solo admita letras y dígitos ASCII.
+- **Riesgo:** si algún día se salta la validación (p. ej. tras un cambio de código), el sistema queda **muy expuesto**.
+
+### La mejor opción: mapear la entrada a valores propios (OWASP)
+
+Sugerencia del *OWASP SQL Injection Prevention Cheat Sheet*: haz que **lo que escribe el usuario sea distinto de lo que realmente usas**, y en el programa **traduce** la entrada del usuario a tus valores. Si la entrada **no tiene traducción válida, recházala**.
+
+```python
+table_name_untrusted = request.get("table_name")   # no confiable: ¡no va directo a la consulta!
+table_name_map = {"table1": "db.table1", "table2": "db.table2"}
+table_name = table_name_map[table_name_untrusted]  # KeyError si no está → se rechaza
+con = sqlite3.connect(...)
+cur = con.cursor()
+cur.execute(f"insert into {table_name}(d, ts) values (?, ?)", (today, now))
+# Seguro: table_name solo puede tomar valores confiables de table_name_map
+```
+
+```js
+// Lo mismo en Node: ordenar por una columna elegida por el usuario
+const COLUMNAS = { nombre: 'name', fecha: 'created_at' };
+const ORDEN = { asc: 'ASC', desc: 'DESC' };
+
+const columna = COLUMNAS[req.query.sort];
+const orden = ORDEN[req.query.dir] ?? 'ASC';
+if (!columna) return res.status(400).json({ error: 'Invalid sort field' });
+
+await db.query(`SELECT * FROM users ORDER BY ${columna} ${orden} LIMIT $1`, [limit]);
+// Lo concatenado sale SIEMPRE del mapa; los valores van parametrizados.
+```
+
+**Por qué el mapeo es mejor que solo validar:** el valor concatenado **nunca es la entrada del usuario**, sino uno de tus valores. Así es más probable que un cambio de código **no acabe concatenando entrada sin validar**, o que el error se detecte antes de publicar.
+
+> Usa **listas blancas cortas o mapeos explícitos** siempre que la parametrización no cubra la parte dinámica del SQL.
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -359,3 +399,4 @@ Más información: la documentación de tu librería, el [OWASP Query Parameteri
 - La solución a la SQLi: sentencias parametrizadas/preparadas (`?`, `$1`): los datos van separados del SQL. Son más simples, fiables, mantenibles y compatibles entre motores.
 - Prefiere parámetros procesados por la BD (lado del servidor). Si los procesa una librería en la app, puede interpretarlos distinto: en `mysqljs/mysql` un objeto `{password: 1}` como parámetro saltaba el login. Comprueba siempre el tipo (`typeof === 'string'`) antes de llamar a la librería.
 - Los procedimientos almacenados no protegen solos: si construyen SQL dinámico concatenando, también son inyectables. Dentro de ellos, usa también consultas parametrizadas (p. ej. `sp_executesql`).
+- Tablas, columnas y ASC/DESC no se pueden parametrizar: si hay que concatenarlos, usa una lista blanca corta o, mejor, un mapa de la entrada del usuario a tus propios valores (y rechaza si no está en el mapa).
