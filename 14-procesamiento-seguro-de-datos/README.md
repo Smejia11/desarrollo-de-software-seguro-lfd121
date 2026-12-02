@@ -451,6 +451,53 @@ p = NULL;   // ✅ un segundo free(p) ya no hace nada
 
 > En Node no hay `free`, pero sí puede haber *memory leaks* (cachés o arrays que crecen sin límite, listeners que nunca se quitan) que en un pod de AKS acaban en un OOMKilled: también es un problema de disponibilidad.
 
+## Evitar el comportamiento indefinido
+
+Muchos lenguajes están definidos por **especificaciones formales**. Siempre que sea práctico, **escribe código que cumpla la especificación**: así funciona en todos los casos y es más probable que siga funcionando cuando cambien las implementaciones del lenguaje.
+
+### Comportamiento no especificado (varias opciones válidas)
+
+A veces la especificación permite **varios resultados válidos** (*comportamiento no especificado* o *dependiente del compilador*). Escribe el código para que **no importe cuál se elija**.
+
+- En muchos lenguajes, en `f(aa, bb, cc)` **no está definido el orden** en que se evalúan los argumentos: no sabes si se calcula antes `aa` o `cc`.
+- Con **hilos**, se ejecutan en paralelo y en **orden arbitrario**.
+- **No dependas de lo que hacen hoy tus herramientas**: puede cambiar al actualizarlas.
+
+### Comportamiento realmente indefinido
+
+En C y C++ hay construcciones con comportamiento **realmente indefinido**: la especificación **no garantiza nada**. Como dice el C FAQ: puede pasar cualquier cosa; el programa puede no compilar, fallar, dar resultados incorrectos en silencio… o, por casualidad, hacer justo lo que querías.
+
+- **Cualquier comportamiento indefinido puede ser (y a menudo es) una vulnerabilidad.** Aunque hoy no lo sea, una pequeña actualización del compilador, del sistema operativo o de la configuración puede convertirlo en una.
+- C y C++ tienen **muchísimos**: en C hay **cientos**; la lista ocupa **11 páginas** en el anexo J.2 del borrador final de C18. Y es muy fácil escribirlos sin querer.
+
+Ya vimos algunos: lecturas/escrituras fuera de límites, uso después de liberar y doble liberación. Otros dos importantes:
+
+| Comportamiento indefinido | Ejemplo | CWE | Top 25 |
+| --- | --- | --- | --- |
+| **Desreferenciar un puntero nulo** | Evaluar `*p` cuando `p` es `NULL`: no tiene por qué "leer un valor inválido", puede pasar cualquier cosa | [CWE-476](https://cwe.mitre.org/data/definitions/476.html) | #15 en 2021, #14 en 2019 |
+| **Desbordamiento de enteros con signo** | `INT_MAX + 1`: no hay garantía de que "dé la vuelta" a negativo | [CWE-190](https://cwe.mitre.org/data/definitions/190.html) (también cubre el desbordamiento sin signo, que en C sí está definido) | #12 en 2021, #8 en 2019 |
+
+```c
+int x = INT_MAX;
+if (x + 1 < x) { /* "detectar desbordamiento" */ }
+// ❌ El compilador puede ELIMINAR este if: asume que el desbordamiento
+//    con signo nunca ocurre, así que la condición "siempre es falsa".
+```
+
+Por eso muchos expertos recomiendan **evitar C y C++ cuando el código tiene que ser seguro**: es más difícil escribir software seguro en ellos. Aun así, hay razones para elegirlos, y si algo ya está escrito en ellos, cambiarlo cuesta.
+
+### Reducir el riesgo en C y C++
+
+| Medida | Ejemplos (gcc/clang) |
+| --- | --- |
+| **Leer bien los estándares** para conocer los comportamientos indefinidos comunes y evitarlos activamente | — |
+| **Activar avisos y detectores** de comportamiento indefinido (no lo detectan **siempre**) | `-fsanitize=signed-overflow`, `-ftrapv` (detiene el programa en desbordamientos con signo), `-fsanitize=address`, `-fsanitize=undefined`, `-fcatch-undefined-behavior` |
+| **Obligar al compilador a dar un significado** a ciertos comportamientos indefinidos (no dependas de ello, pero reduce el impacto de un error) | `-fwrapv` (los enteros dan la vuelta al desbordar), `-fno-delete-null-pointer-checks`, `-fno-strict-overflow` |
+
+> Las herramientas, en el mejor de los casos, detectan **algunos** comportamientos indefinidos, no todos. La mejor defensa es usar un lenguaje con **pocos o ningún** comportamiento indefinido. Si no es razonable, **conoce exactamente qué no está definido** y escribe el código para no depender de ello.
+
+> En JavaScript no hay comportamiento indefinido al estilo C: `Number.MAX_SAFE_INTEGER + 2` da un resultado incorrecto pero **definido** (pérdida de precisión). Para enteros grandes usa `BigInt`.
+
 ## Ideas clave
 
 - Validar la entrada no basta: los datos de origen no confiable siguen siendo peligrosos mientras se procesan.
@@ -471,3 +518,5 @@ p = NULL;   // ✅ un segundo free(p) ya no hace nada
 - Las lecturas fuera de límites también son críticas: Heartbleed (2014) filtró claves privadas porque OpenSSL confiaba en la longitud declarada por el cliente. Basta un byte fuera de límites para una vulnerabilidad crítica.
 - Contra los desbordamientos: usa lenguajes memory-safe y no desactives la protección; si no puedes, limita el código inseguro, comprueba todo, rechaza (no recortes) y evita `strcpy`/`strcat` (usa `snprintf`/`memccpy` revisando el retorno). El *hardening* (ASLR, memoria no ejecutable, canarios, `_FORTIFY_SOURCE`) ayuda, pero no elimina el riesgo.
 - Sin gestión automática de memoria (C `free`, C++ `delete`): no liberar → memory leak (disponibilidad); liberar dos veces (double free, CWE-415) o usar tras liberar (use after free, CWE-416, #7 del Top 25) → el atacante puede tomar el control. Libera exactamente una vez y pon el puntero a `NULL`.
+- Cumple la especificación del lenguaje y no dependas de comportamientos no especificados (orden de evaluación de argumentos, orden de hilos) ni de lo que hace hoy tu compilador.
+- Comportamiento indefinido = el estándar no garantiza nada = posible vulnerabilidad (hoy o tras una actualización). C tiene cientos: punteros nulos (CWE-476), desbordamiento de enteros con signo (CWE-190)… Mitiga con sanitizers (`-fsanitize=address,undefined`) y flags como `-fwrapv`, pero lo mejor es un lenguaje sin comportamiento indefinido.
