@@ -57,6 +57,23 @@ if (user) await sendReset(user.email);       // ← email ya verificado
 
 Muchas aplicaciones **tienen** que procesar datos no confiables. En ese caso, trátalos como **radiactivos**: ten cuidado con cualquier cosa que hagas con ellos, recordando que pueden venir de un atacante.
 
+## Credenciales: entrantes y salientes
+
+Muchos programas manejan **secretos**. El más común es una **credencial**: una contraseña, una clave secreta, un token de API, etc. Cómo protegerla depende de **en qué dirección** se usa:
+
+| Dirección | Qué hace el software | Ejemplo en Node/Express |
+| --- | --- | --- |
+| **Entrante** (*inbound*) | **Recibe** una credencial y comprueba si coincide, para autenticar a otro (un usuario, otro sistema) | Login: el usuario envía su contraseña y se compara con el hash guardado (bcrypt/argon2) |
+| **Saliente** (*outbound*) | **Envía** su propia credencial a otro sistema para demostrar su identidad y obtener acceso | La API se conecta a MongoDB, Redis, Azure Blob Storage o a otra API con una clave o token |
+
+```mermaid
+flowchart LR
+    U["Usuario / cliente"] -->|"credencial entrante"| S["Tu software"]
+    S -->|"credencial saliente"| D["Base de datos / API externa"]
+```
+
+**Sea cual sea la dirección, las credenciales deben protegerse.** Las siguientes lecciones tratan cómo **evitar credenciales por defecto** y cómo **no dejar credenciales escritas en el código**.
+
 ## Ideas clave
 
 - Validar la entrada no basta: los datos de origen no confiable siguen siendo peligrosos mientras se procesan.
@@ -65,3 +82,4 @@ Muchas aplicaciones **tienen** que procesar datos no confiables. En ese caso, tr
 - Procesa en un entorno confiable (el servidor), no en el navegador o la app del usuario; lo que devuelva un sistema no confiable es dato no confiable.
 - Si ya tienes un dato verificado, úsalo (ej.: enviar el reset al email de la BD, no al que escribió el usuario).
 - Los datos no confiables son "radiactivos": cuidado en cada operación.
+- Credenciales entrantes (las recibes y verificas) y salientes (las envías para identificarte): ambas hay que protegerlas.
