@@ -9,8 +9,59 @@ Después de validar la entrada, hay que **procesar los datos con la seguridad en
 - **Evitar problemas de seguridad de memoria**, como los desbordamientos de búfer (*buffer overflows*).
 - **Evitar el comportamiento indefinido** (*undefined behavior*).
 
+## Procesar en un entorno confiable
+
+Igual que con la validación de entrada: **si te importa el resultado, procesa los datos en un sistema en el que confíes**.
+
+- Si los procesas con un script en el **navegador** o en una **app móvil** que el atacante puede controlar, no puedes confiar en nada de lo que hagan: el atacante **ve todos los datos** y puede **forzar otros resultados**.
+- Que el atacante solo pueda atacarse **a sí mismo** no es un problema, pero asegúrate de que el daño se quede ahí.
+- Si un sistema no confiable procesa datos y te envía el resultado, **ese resultado es dato no confiable**.
+
+> En Node/Express: cualquier precio, total, rol o "validado: true" calculado en el frontend debe **recalcularse o verificarse en el servidor**.
+
+## Regla práctica: usa los datos más confiables
+
+Cuando puedas elegir, **usa el dato más confiable**. Si ya verificaste un dato, úsalo; no vuelvas a pedirlo ni reutilices la versión que viene de una fuente no confiable, porque se puede falsificar o manipular.
+
+### Caso real: el reset de contraseña de GitHub (2016)
+
+1. GitHub pedía al usuario (no confiable) su **email**.
+2. Si coincidía con uno de la base de datos **ignorando mayúsculas/minúsculas con las reglas del inglés**, enviaba el reset **al email tal como lo escribió el atacante**.
+
+**El problema:**
+- El estándar de correo (**RFC 5321, sección 2.3.11**) **no garantiza** que la parte local (antes de la `@`) ignore mayúsculas. Pasar a minúsculas no asegura llegar a la misma cuenta.
+- **El giro:** muchos servidores sí ignoran mayúsculas, pero **no con reglas del inglés**. En sistemas de idiomas túrquicos, `MIKE@example.org` se normaliza a `mıke@example.org` (con **ı sin punto**), que es **otra cuenta distinta** de `mike@example.org`. El atacante registraba esa cuenta y recibía el reset → vulnerabilidad explotable.
+
+(Es el mismo problema de la "i turca" que vimos en Unicode y *locale* en la nota 13.)
+
+```mermaid
+flowchart LR
+    A["Atacante escribe<br/>MIKE@example.org"] --> B["GitHub compara<br/>ignorando mayúsculas"]
+    B -->|"coincide con mike@example.org"| C{"¿A dónde envía el reset?"}
+    C -->|"Mal: al email que escribió el atacante"| D["Llega a mıke@example.org<br/>(cuenta del atacante)"]
+    C -->|"Bien: al email ya confirmado en la BD"| E["Llega a mike@example.org<br/>(dueño real)"]
+```
+
+**La lección:** envía el correo de confirmación **exactamente al email ya confirmado que tienes en tu base de datos**. Ya verificaste que es el correcto, así que merece más confianza. Esta regla sencilla evita muchos ataques sutiles sin que tengas que conocerlos todos.
+
+```js
+// Mal: usar el dato que mandó el usuario
+const user = await User.findOne({ email: req.body.email.toLowerCase() });
+if (user) await sendReset(req.body.email);   // ← email del atacante
+
+// Bien: usar el dato confiable de la base de datos
+if (user) await sendReset(user.email);       // ← email ya verificado
+```
+
+## Tratar los datos no confiables como radiactivos
+
+Muchas aplicaciones **tienen** que procesar datos no confiables. En ese caso, trátalos como **radiactivos**: ten cuidado con cualquier cosa que hagas con ellos, recordando que pueden venir de un atacante.
+
 ## Ideas clave
 
 - Validar la entrada no basta: los datos de origen no confiable siguen siendo peligrosos mientras se procesan.
 - Nada de contraseñas por defecto ni secretos dentro del código fuente.
 - Los errores de memoria (como los *buffer overflows*) y el comportamiento indefinido son fuentes clásicas de vulnerabilidades.
+- Procesa en un entorno confiable (el servidor), no en el navegador o la app del usuario; lo que devuelva un sistema no confiable es dato no confiable.
+- Si ya tienes un dato verificado, úsalo (ej.: enviar el reset al email de la BD, no al que escribió el usuario).
+- Los datos no confiables son "radiactivos": cuidado en cada operación.
