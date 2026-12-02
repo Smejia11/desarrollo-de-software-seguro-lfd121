@@ -537,6 +537,32 @@ Que ocurra depende de la versión de Spring, del contenedor JSP/Servlet y de la 
 
 > Inyección de lenguaje de expresiones: [CWE-917](https://cwe.mitre.org/data/definitions/917.html), #30 del CWE Top 25 de 2021.
 
+## Nombres de archivo y rutas (*filenames* y *pathnames*)
+
+Técnicamente, una **ruta** (*pathname*) es una **secuencia de bytes** que describe cómo encontrar un objeto del sistema de archivos.
+
+| Sistema | Forma de una ruta |
+| --- | --- |
+| Tipo Unix (Linux, Android, macOS, iOS) | Uno o más **nombres de archivo** separados por uno o más `/` (`/home/ana/docs/a.txt`) |
+| Windows | Más complicada (unidades `C:\`, `\` y `/`, rutas UNC `\\servidor\recurso`, nombres reservados como `CON`…), pero la idea es la misma |
+
+En la práctica mucha gente dice "nombre de archivo" (*filename*) para referirse a la ruta completa.
+
+### Por qué las rutas pueden ser peligrosas
+
+Las rutas suelen estar **al menos parcialmente controladas por un usuario no confiable**:
+
+- Los nombres de archivo a veces se usan como **claves** para identificar datos → el usuario los controla (p. ej. `GET /files/:name` o el nombre original de un archivo subido).
+- Al **monitorizar o administrar sistemas compartidos** (máquinas virtuales, contenedores), el sistema vigilado, que no es de confianza, puede controlar los nombres de archivo.
+- Aunque en teoría el atacante **no** deba controlarlos, conviene protegerse igualmente como **defensa en profundidad**, por si consigue aunque sea una influencia limitada.
+
+> Incluso un **control limitado** sobre nombres de archivo o rutas puede ser un riesgo: maneja con cuidado toda entrada relacionada con ellos.
+
+```js
+// ❌ path traversal: name = "../../etc/passwd" o "..%2F..%2Fapp%2F.env"
+res.sendFile(path.join(__dirname, 'uploads', req.params.name));
+```
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -553,3 +579,4 @@ Que ocurra depende de la versión de Spring, del contenedor JSP/Servlet y de la 
 - ORMs y query builders son seguros si parametrizan por dentro (los buenos lo hacen); el riesgo vuelve en el SQL directo y en sus métodos `raw`/`Unsafe`. No escribas tu propio escape.
 - Inyección de comandos del SO (CWE-78, #5 en 2021): no mezcles datos del atacante en comandos de shell. Llama al programa directamente (`execFile`/`spawn` sin shell en Node, `subprocess` sin `shell=True` en Python, `execve` en C). Si hay que usar shell: lista blanca de caracteres, escapar/entrecomillar todo, y cuidado con argumentos que empiezan por `-` o `/` (usa `--`).
 - Cualquier formato con metacaracteres o intérprete (JSON, YAML, XML, LDAP, plantillas…) puede sufrir inyección: usa APIs que escapen solas (`JSON.stringify`, no armar JSON a mano). EL injection (CWE-917): expresiones evaluadas dos veces en Spring; pruébalo con `${99999+1}`.
+- Una ruta es una secuencia de bytes (nombres separados por `/` en Unix). Suelen estar controladas en parte por el usuario (claves, archivos subidos, contenedores): trátalas como entrada peligrosa, también por defensa en profundidad.
