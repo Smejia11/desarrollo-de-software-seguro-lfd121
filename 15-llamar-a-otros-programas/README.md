@@ -475,6 +475,68 @@ Todo lo que pase a la shell (argumentos, nombres de archivo, otros valores) debe
 
 > Inyección de comandos del SO: [CWE-78](https://cwe.mitre.org/data/definitions/78.html), **#5** del CWE Top 25 en 2021 (#11 en 2019).
 
+## Otros ataques de inyección
+
+Hay muchos más tipos de inyección. Existe riesgo **siempre que envíes datos parcialmente controlados por un usuario no confiable** en un formato que:
+
+- tiene **metacaracteres**,
+- está **definido como un lenguaje**, y/o
+- lo procesa un **intérprete**.
+
+> Si los datos no confiables llegan a **cualquier intérprete, lenguaje o formato con metacaracteres**, trátalo como un posible **vector de inyección**.
+
+Ejemplos: generar y enviar **JSON, YAML, XML, comandos LDAP** y muchos otros formatos a librerías, frameworks y componentes de los que dependes, o mostrarlos al usuario final. En todos los casos, una solución es usar una **API que escape automáticamente** lo necesario, igual que las sentencias parametrizadas en SQL.
+
+```js
+// ❌ JSON armado a mano: el atacante puede cerrar el string y añadir campos
+const json = `{"user": "${nombre}", "role": "user"}`;   // nombre = 'x", "role": "admin'
+// ✅ El serializador escapa por ti
+const json = JSON.stringify({ user: nombre, role: 'user' });
+```
+
+### Inyección de lenguaje de expresiones (EL injection)
+
+Variante curiosa: una expresión que **se ejecuta dos veces sin querer**. Pasa, por ejemplo, en algunos usos del lenguaje de expresiones del framework **Spring** (Java), y es sorprendentemente común.
+
+El **Expression Language (EL)** se creó en la JSTL (*Java Server Pages Standard Tag Library*) para acceder fácilmente al modelo de objetos:
+
+```jsp
+<c:out value="person.address.street"/>
+<%-- es un atajo de: --%>
+<%=HTMLEncoder.encode(((Person)person).getAddress().getStreet())%>
+```
+
+**El problema:** con ciertas versiones y configuraciones de Spring, el EL puede **interpretarse dos veces**:
+
+| Etiqueta Spring | Atributos que pueden interpretarse dos veces |
+| --- | --- |
+| `spring:message`, `spring:theme` | `arguments`, `code`, `text`, `var`, `scope`, `message` |
+| `spring:bind`, `spring:nestedpath` | `path` |
+
+Ejemplo (Amodio, 2012): una página con
+
+```jsp
+<spring:message text="" code="${param['message']}"></spring:message>
+```
+
+y una petición como
+
+```
+http://vulnerable.com/foo?message=${applicationScope}
+```
+
+La primera evaluación toma el parámetro (`${applicationScope}`, texto del atacante); la segunda **lo evalúa como expresión** → la respuesta muestra **información interna del servidor**, como el *classpath* y los directorios de trabajo. Según el caso puede llegar a **ejecución remota de código**.
+
+Que ocurra depende de la versión de Spring, del contenedor JSP/Servlet y de la configuración.
+
+**Cómo defenderse:**
+- Asegúrate de que las expresiones se evalúen **solo las veces previstas** (normalmente **una**); si la configuración lo permite, déjalo así.
+- Añade **pruebas automatizadas**: envía algo como `${99999+1}` a una construcción riesgosa y comprueba que la respuesta contiene ese texto tal cual y **no `100000`**. Así cualquier error futuro se detecta antes de llegar a producción.
+
+> En Node pasa lo mismo con los **motores de plantillas** (EJS, Pug, Handlebars): si el usuario controla la **plantilla** en vez de solo los **datos**, hay **SSTI** (*server-side template injection*). Una prueba típica es enviar `{{7*7}}` o `<%= 7*7 %>` y ver si sale `49`.
+
+> Inyección de lenguaje de expresiones: [CWE-917](https://cwe.mitre.org/data/definitions/917.html), #30 del CWE Top 25 de 2021.
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -490,3 +552,4 @@ Todo lo que pase a la shell (argumentos, nombres de archivo, otros valores) debe
 - Tablas, columnas y ASC/DESC no se pueden parametrizar: si hay que concatenarlos, usa una lista blanca corta o, mejor, un mapa de la entrada del usuario a tus propios valores (y rechaza si no está en el mapa).
 - ORMs y query builders son seguros si parametrizan por dentro (los buenos lo hacen); el riesgo vuelve en el SQL directo y en sus métodos `raw`/`Unsafe`. No escribas tu propio escape.
 - Inyección de comandos del SO (CWE-78, #5 en 2021): no mezcles datos del atacante en comandos de shell. Llama al programa directamente (`execFile`/`spawn` sin shell en Node, `subprocess` sin `shell=True` en Python, `execve` en C). Si hay que usar shell: lista blanca de caracteres, escapar/entrecomillar todo, y cuidado con argumentos que empiezan por `-` o `/` (usa `--`).
+- Cualquier formato con metacaracteres o intérprete (JSON, YAML, XML, LDAP, plantillas…) puede sufrir inyección: usa APIs que escapen solas (`JSON.stringify`, no armar JSON a mano). EL injection (CWE-917): expresiones evaluadas dos veces en Spring; pruébalo con `${99999+1}`.
