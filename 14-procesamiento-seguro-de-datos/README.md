@@ -217,6 +217,52 @@ Comprobar si un valor es **truthy** en un `if` o `while` no se considera una con
 | Conversión o *cast* de tipo incorrecto | [CWE-704](https://cwe.mitre.org/data/definitions/704.html) | #28 en 2019 |
 | Confusión de tipos (acceso con tipo incompatible) | [CWE-843](https://cwe.mitre.org/data/definitions/843.html) | #36 en 2021 |
 
+## Seguridad de memoria
+
+Manejar datos no confiables es especialmente difícil en algunos lenguajes, o cuando se activan ciertos modos.
+
+- **Lenguajes con seguridad de memoria** (*memory-safe*): impiden automáticamente leer o escribir zonas de memoria **no asignadas**. Ejemplos: JavaScript/TypeScript, Java, Python, Go, C#, Rust.
+- Esa protección tiene un **costo de rendimiento**, así que algunos lenguajes orientados al rendimiento **no la tienen** o permiten **desactivarla**.
+
+| Lenguaje | Situación |
+| --- | --- |
+| **C y C++** | **No** son memory-safe |
+| **Rust** | Memory-safe, salvo en bloques `unsafe` |
+| **C#** | Memory-safe, salvo en código `unsafe` |
+| **Ada** | Memory-safe, salvo si se usa `pragma Suppress` para quitar las comprobaciones |
+
+Desactivar la seguridad de memoria para ganar velocidad puede introducir **riesgos de seguridad graves**.
+
+### ¿Cuánto pesa? El dato de Microsoft
+
+Según un estudio citado por Catalin Cimpanu (ZDNet, 2019), **cerca del 70 %** de todas las vulnerabilidades de Microsoft entre **2006 y 2018** se debieron a problemas de seguridad de memoria. El porcentaje varía algo cada año, pero se ha mantenido **bastante estable** (en la gráfica oscila entre ~65 % y ~83 %, siempre alrededor del 70 %).
+
+### Comportamiento indefinido (*undefined behavior*)
+
+- La seguridad de memoria es un **subconjunto** de una categoría mayor: el **comportamiento indefinido**, donde **el sistema no garantiza nada**.
+- La seguridad de memoria protege contra **acciones concretas**; el comportamiento indefinido significa que lo que hace el programa es **totalmente impredecible**.
+- **C y C++ tienen muchísimos comportamientos indefinidos**, por eso es especialmente difícil escribir software seguro en ellos.
+
+```mermaid
+flowchart TD
+    UB["Comportamiento indefinido<br/>(el sistema no garantiza nada)"] --> MS["Errores de seguridad de memoria"]
+    MS --> OOB["Lecturas/escrituras fuera de límites<br/>(buffer overflow)"]
+    MS --> DF["Doble liberación (double free)"]
+    UB --> OTROS["Otros: desbordamiento de enteros con signo,<br/>variables sin inicializar, etc."]
+```
+
+### Aunque tu lenguaje sea seguro…
+
+Puedes sufrir estos problemas **aunque programes en un lenguaje memory-safe**: tu código puede llamar a otro código con comportamiento indefinido. **Casi todos los programas llaman a algo escrito en C o C++**, así que pueden ser vulnerables **indirectamente**.
+
+> En Node: el propio runtime (V8, libuv, OpenSSL, zlib) está escrito en C/C++, igual que los **addons nativos** (`bcrypt`, `sharp`, `re2`…). Por eso importa mantener Node y esas dependencias actualizados.
+
+### Qué viene en el capítulo
+
+1. **Lecturas y escrituras fuera de límites**, incluidos los *buffer overflows*: uno de los trucos más conocidos de los atacantes.
+2. **Doble liberación** (*double free*).
+3. La categoría general de los **comportamientos indefinidos**.
+
 ## Ideas clave
 
 - Validar la entrada no basta: los datos de origen no confiable siguen siendo peligrosos mientras se procesan.
@@ -231,3 +277,5 @@ Comprobar si un valor es **truthy** en un `if` o `while` no se considera una con
 - Entrantes: hash iterado con sal por usuario (Argon2id). Salientes: fuera del código, idealmente cifradas o en un gestor de secretos; como mínimo con permisos restrictivos. Variables de entorno: más débiles, pero mejor que el código.
 - Las conversiones y casts incorrectos causan muchas vulnerabilidades (CWE-704): revisa toda conversión, sobre todo las que pierden información. Nunca quites un `const` con un cast.
 - Confusión de tipos (CWE-843): usar un dato como si fuera de otro tipo. En Express: arrays en la query y objetos en el body donde esperabas strings → comprueba el tipo.
+- C y C++ no son memory-safe; Rust, C# y Ada lo son salvo que se desactive (`unsafe`, `pragma Suppress`). ~70 % de las vulnerabilidades de Microsoft (2006-2018) fueron de seguridad de memoria.
+- La seguridad de memoria es parte del comportamiento indefinido (el sistema no garantiza nada). Aunque tu lenguaje sea seguro, puedes heredar estos fallos del código C/C++ al que llamas (runtime, addons nativos).
