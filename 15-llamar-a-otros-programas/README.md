@@ -119,6 +119,35 @@ Los problemas más frecuentes son enviar datos no confiables a:
 
 Si entiendes estos dos casos, es mucho más fácil manejar otros intérpretes (por ejemplo **LDAP**).
 
+## Inyección SQL
+
+La mayoría de las bases de datos tienen un **lenguaje** para hacer consultas arbitrarias y muchas otras operaciones (crear, modificar…). **SQL** es el más común, y otros lenguajes de bases de datos se le parecen. Todos tienen **metacaracteres**.
+
+Cuando un atacante mete metacaracteres en un comando de base de datos para causar un problema de seguridad, se llama **ataque de inyección SQL** (y la debilidad, **vulnerabilidad de inyección SQL**, abreviada **SQLi**). En la práctica se llama así aunque el lenguaje no sea SQL (p. ej. MongoDB → "inyección NoSQL"). Si sabes contrarrestarla en SQL, es fácil generalizar a otros.
+
+### Ejemplo vulnerable (Java)
+
+```java
+String QueryString = "select * from authors where lastname = '" +
+    search_lastname + "';";                    // CÓDIGO VULNERABLE
+rs = statement.executeQuery(QueryString);      // CÓDIGO VULNERABLE
+```
+
+- Si `search_lastname` es `Fred` → `select * from authors where lastname='Fred';` ✅ consulta razonable.
+- Pero cumple **las señales de alerta**: **concatena strings** (con datos que probablemente vienen del atacante) y hace algo llamado **"execute"**.
+- Si el atacante envía `Fred' OR 'a'='a` → `select * from authors where lastname='Fred' OR 'a'='a';`
+  - `'a'='a'` **siempre es verdad** → el atacante obtiene **toda la tabla**.
+  - Según el caso, también podría **modificar o borrar datos**.
+
+```mermaid
+flowchart LR
+    A["Entrada: Fred' OR 'a'='a"] --> B["Concatenación"]
+    B --> C["WHERE lastname='Fred' OR 'a'='a'"]
+    C --> D["Condición siempre verdadera<br/>→ devuelve todos los registros"]
+```
+
+La comilla `'` del atacante **cierra el string** antes de tiempo, y lo que sigue se interpreta como **código SQL** en lugar de como dato: el atacante inyecta comandos nuevos o modificados.
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -126,3 +155,4 @@ Si entiendes estos dos casos, es mucho más fácil manejar otros intérpretes (p
 - Errores, logs y DoS también forman parte de una integración segura.
 - Al llamar a otros programas: limita sus privilegios (GRANT mínimo), pásales solo valores válidos y prefiere las rutinas fáciles de usar con seguridad (`JSON.parse` > `eval`, `execFile` > `exec`, consultas parametrizadas > concatenar). Desconfía de `eval/exec/system`, de concatenar strings con datos del atacante, de entradas con gramáticas complejas y de herramientas pensadas para humanos.
 - Los metacaracteres (`"`, `'`, `;`, `|`…) cambian cómo se interpretan los datos; si el atacante los mete y no se escapan perfectamente → inyección (CWE-74 y sus casos: SQL CWE-89, comandos del SO CWE-78, código CWE-94). Para enviar datos de forma segura: sanear, escapar o normalizar, con librerías probadas.
+- Inyección SQL (SQLi): concatenar datos del atacante en una consulta permite que una comilla cierre el string y lo demás se ejecute como SQL (`Fred' OR 'a'='a` devuelve toda la tabla).
