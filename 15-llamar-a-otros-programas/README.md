@@ -148,6 +148,48 @@ flowchart LR
 
 La comilla `'` del atacante **cierra el string** antes de tiempo, y lo que sigue se interpreta como **código SQL** en lugar de como dato: el atacante inyecta comandos nuevos o modificados.
 
+### Muchos metacaracteres, y cambian según la base de datos
+
+Hay muchas formas de provocar una inyección SQL: **comillas simples** (rodean texto constante), **punto y coma** (separa comandos), **`--`** (comentario)… y la lista no está completa: cada sistema de BD interpreta los caracteres a su manera (la comilla doble suele ser metacarácter, pero con significados distintos), e incluso cambian entre **versiones o configuraciones** del mismo sistema.
+
+- Una lista de caracteres "malos" sería una **lista negra** (*denylist*): mala idea.
+- Una lista blanca de caracteres seguros y escapar el resto es posible, pero **muy difícil de hacer bien en SQL**.
+
+### No concatenes strings para crear consultas
+
+**Es inseguro por defecto.** Y eso incluye cualquier mecanismo que solo pegue texto:
+
+| Lenguaje | Mecanismo igual de peligroso |
+| --- | --- |
+| Python | *f-strings* `f'{year}-{month}'` y `.format()` |
+| **JavaScript** | **template strings** `` `${year}-${month}` `` |
+| PHP | interpolación `"${year}-${month}"` |
+| Ruby | interpolación `"#{year}-#{month}"` |
+| Go | plantillas de strings |
+| Cualquiera | cualquier otro lenguaje de plantillas o formato basado en texto |
+
+Todos son **peligrosos por defecto** para construir comandos SQL.
+
+### Escapar cada valor a mano: mala idea
+
+```java
+String QueryString = "select * from authors where lastname = '" +
+    sql_escape(search_lastname) + "';";   // MALA IDEA
+```
+
+El fallo de fondo: **lo inseguro es lo que pasa por defecto**. Si hay que acordarse de llamar a la función de escape **cada vez** que se usa un dato no confiable, y hay muchos usos, **tarde o temprano alguien se olvida**, al principio o en un cambio posterior. La experiencia demuestra que **el error va a ocurrir**.
+
+### Caso real: Heartland Payment Systems (2007-2008)
+
+| | |
+| --- | --- |
+| **Víctima** | Heartland, que procesaba **100 millones** de transacciones con tarjeta al mes para **175.000 comercios** |
+| **Ataque** | A finales de 2007, una **inyección SQL** permitió insertar código en los scripts web de la **página de login** |
+| **Después** | Instalaron un *sniffer* (programa espía) que capturó los datos de las tarjetas durante varios meses de 2008 |
+| **Consecuencias** | Perdió temporalmente el cumplimiento de **PCI DSS** (imprescindible para su negocio) y pagó unos **145 millones de dólares** en compensaciones por pagos fraudulentos |
+
+> Inyección SQL: [CWE-89](https://cwe.mitre.org/data/definitions/89.html), **#6** del CWE Top 25 en 2021 y en 2019. Como caso de inyección, forma parte del **#1** del OWASP Top 10 de 2017.
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -156,3 +198,4 @@ La comilla `'` del atacante **cierra el string** antes de tiempo, y lo que sigue
 - Al llamar a otros programas: limita sus privilegios (GRANT mínimo), pásales solo valores válidos y prefiere las rutinas fáciles de usar con seguridad (`JSON.parse` > `eval`, `execFile` > `exec`, consultas parametrizadas > concatenar). Desconfía de `eval/exec/system`, de concatenar strings con datos del atacante, de entradas con gramáticas complejas y de herramientas pensadas para humanos.
 - Los metacaracteres (`"`, `'`, `;`, `|`…) cambian cómo se interpretan los datos; si el atacante los mete y no se escapan perfectamente → inyección (CWE-74 y sus casos: SQL CWE-89, comandos del SO CWE-78, código CWE-94). Para enviar datos de forma segura: sanear, escapar o normalizar, con librerías probadas.
 - Inyección SQL (SQLi): concatenar datos del atacante en una consulta permite que una comilla cierre el string y lo demás se ejecute como SQL (`Fred' OR 'a'='a` devuelve toda la tabla).
+- No construyas consultas concatenando ni con plantillas (template strings de JS, f-strings, interpolación): inseguro por defecto. Escapar a mano cada valor tampoco: alguien se olvidará. Heartland (2007-08): una SQLi acabó en robo de tarjetas y 145 M USD.
