@@ -406,6 +406,51 @@ Actívalas en **compilación, pruebas y producción** si escribes o llamas a có
 
 > En Node: JavaScript es memory-safe (leer fuera de un array da `undefined`, escribir lo agranda). Pero `Buffer.allocUnsafe()` devuelve memoria **sin inicializar** que puede contener datos viejos (secretos): usa `Buffer.alloc()` salvo que vayas a sobrescribirla toda.
 
+## Doble liberación y uso después de liberar
+
+Los programas reservan memoria (p. ej. con `new`), la usan un tiempo y luego hay que liberarla.
+
+- **Casi todos los lenguajes la liberan solos**: es la **gestión automática de memoria** (o *garbage collection*), por conteo de referencias o por rastreo (*tracing*). No tienes que preocuparte.
+- En **C** (`free`) y **C++** (`delete`) hay que liberarla **a mano**.
+
+| Error | Qué pasa | Consecuencia |
+| --- | --- | --- |
+| **No liberar** (*memory leak*, [CWE-401](https://cwe.mitre.org/data/definitions/401.html)) | El programa consume cada vez más memoria | Lentitud o caída → **pérdida de disponibilidad** |
+| **Doble liberación** (*double free*, [CWE-415](https://cwe.mitre.org/data/definitions/415.html)) | La misma zona de memoria se libera **dos veces** | Corrupción de estructuras internas del gestor de memoria |
+| **Uso después de liberar** (*use after free*, [CWE-416](https://cwe.mitre.org/data/definitions/416.html)) | Se accede a memoria **ya liberada** | Se leen/escriben datos que ahora pertenecen a otra cosa |
+
+En lenguajes con seguridad de memoria estos problemas **no existen**. En C/C++, una doble liberación o un uso después de liberar puede **corromper estructuras de bajo nivel** y cambiar valores que parecen no tener relación. Si el atacante puede provocarlos, puede hacer que el programa haga **cualquier cosa**: controla la infraestructura sobre la que corre tu programa.
+
+```c
+char *p = malloc(32);
+free(p);
+strcpy(p, datos);   // ❌ uso después de liberar: esa memoria puede ser ya de otro objeto
+free(p);            // ❌ doble liberación
+```
+
+### Cómo evitarlo
+
+1. **Lo más simple:** usa lenguajes con gestión automática de memoria (casi todos los modernos).
+2. Si no es práctico:
+   - **Simplifica el código** para que siempre esté claro **cuándo y dónde** se libera la memoria.
+   - Asegúrate de que cada liberación ocurra **exactamente una vez**.
+   - Considera **poner el puntero a `NULL`** tras liberarlo (`free(NULL)` no hace nada, y usarlo falla de forma predecible en vez de silenciosa). Los compiladores suelen eliminar las asignaciones innecesarias, así que cuesta casi nada.
+
+```c
+free(p);
+p = NULL;   // ✅ un segundo free(p) ya no hace nada
+```
+
+### Por qué importa (CWE)
+
+| Debilidad | CWE | Ranking CWE Top 25 |
+| --- | --- | --- |
+| Uso después de liberar | [CWE-416](https://cwe.mitre.org/data/definitions/416.html) | **#7** en 2021 y en 2019 |
+| Doble liberación | [CWE-415](https://cwe.mitre.org/data/definitions/415.html) | #31 en 2019 |
+| No liberar memoria al terminar su vida útil | [CWE-401](https://cwe.mitre.org/data/definitions/401.html) | #32 en 2021 |
+
+> En Node no hay `free`, pero sí puede haber *memory leaks* (cachés o arrays que crecen sin límite, listeners que nunca se quitan) que en un pod de AKS acaban en un OOMKilled: también es un problema de disponibilidad.
+
 ## Ideas clave
 
 - Validar la entrada no basta: los datos de origen no confiable siguen siendo peligrosos mientras se procesan.
@@ -425,3 +470,4 @@ Actívalas en **compilación, pruebas y producción** si escribes o llamas a có
 - Lecturas/escrituras fuera de límites: CWE-787 fue el #1 del Top 25 de 2021. Según el lenguaje: se redimensiona, da error, o (C/C++) se acepta como comportamiento indefinido → corrupción de memoria, fuga de secretos, ejecución de código. *Stack smashing* (pila) y *heap smashing* (heap).
 - Las lecturas fuera de límites también son críticas: Heartbleed (2014) filtró claves privadas porque OpenSSL confiaba en la longitud declarada por el cliente. Basta un byte fuera de límites para una vulnerabilidad crítica.
 - Contra los desbordamientos: usa lenguajes memory-safe y no desactives la protección; si no puedes, limita el código inseguro, comprueba todo, rechaza (no recortes) y evita `strcpy`/`strcat` (usa `snprintf`/`memccpy` revisando el retorno). El *hardening* (ASLR, memoria no ejecutable, canarios, `_FORTIFY_SOURCE`) ayuda, pero no elimina el riesgo.
+- Sin gestión automática de memoria (C `free`, C++ `delete`): no liberar → memory leak (disponibilidad); liberar dos veces (double free, CWE-415) o usar tras liberar (use after free, CWE-416, #7 del Top 25) → el atacante puede tomar el control. Libera exactamente una vez y pon el puntero a `NULL`.
