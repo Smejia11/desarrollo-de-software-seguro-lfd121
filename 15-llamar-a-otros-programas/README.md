@@ -387,6 +387,32 @@ await db.query(`SELECT * FROM users ORDER BY ${columna} ${orden} LIMIT $1`, [lim
 
 > Usa **listas blancas cortas o mapeos explícitos** siempre que la parametrización no cubra la parte dinámica del SQL.
 
+## ORMs, *query builders* y escape propio
+
+Hay muchas formas de acceder a una base de datos; conviene entender cómo interactúan con SQL y qué las hace seguras.
+
+| Enfoque | Qué es | ¿Seguro? | Qué vigilar |
+| --- | --- | --- | --- |
+| **ORM** (*object-relational mapping*) | Convierte automáticamente los datos de la BD en objetos del lenguaje y viceversa (Sequelize, TypeORM, Prisma, Hibernate…) | ✅ Si usa sentencias parametrizadas o equivalente, y **cualquier ORM respetado lo hace** | Cuando escribas **SQL directo** dentro de un sistema con ORM (algo habitual), usa también sentencias parametrizadas |
+| ***Query builder*** | Librería que construye el SQL **programáticamente** en vez de escribir el comando como string (Knex, Kysely; algunos ORMs traen uno) | ✅ Si internamente usa sentencias parametrizadas | Elige uno que las soporte y pasa **siempre** los datos no confiables como **parámetros separados** |
+| **Escape propio** | Escribir tu propia lógica de escape | ❌ Difícil de hacer bien e innecesario | Ya existen librerías fiables |
+
+```js
+// Prisma (ORM): parametrizado por defecto
+await prisma.user.findMany({ where: { email } });                 // ✅
+await prisma.$queryRaw`SELECT * FROM users WHERE email = ${email}`; // ✅ plantilla etiquetada: parametriza
+await prisma.$queryRawUnsafe(`SELECT * FROM users WHERE email = '${email}'`); // ❌ concatena
+
+// Knex (query builder)
+await knex('users').where('email', email);                  // ✅ parámetro separado
+await knex.raw('SELECT * FROM users WHERE email = ?', [email]); // ✅
+await knex.raw(`SELECT * FROM users WHERE email = '${email}'`); // ❌
+```
+
+> Ojo con los "escapes de emergencia" de los ORMs (`raw`, `Unsafe`, `literal`): ahí vuelve el riesgo.
+
+**Usar bien librerías de sentencias parametrizadas** hace mucho más fácil escribir código seguro, lo hace más legible, absorbe las diferencias entre bases de datos y a menudo es **más rápido** que escapar metacaracteres tú mismo.
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -400,3 +426,4 @@ await db.query(`SELECT * FROM users ORDER BY ${columna} ${orden} LIMIT $1`, [lim
 - Prefiere parámetros procesados por la BD (lado del servidor). Si los procesa una librería en la app, puede interpretarlos distinto: en `mysqljs/mysql` un objeto `{password: 1}` como parámetro saltaba el login. Comprueba siempre el tipo (`typeof === 'string'`) antes de llamar a la librería.
 - Los procedimientos almacenados no protegen solos: si construyen SQL dinámico concatenando, también son inyectables. Dentro de ellos, usa también consultas parametrizadas (p. ej. `sp_executesql`).
 - Tablas, columnas y ASC/DESC no se pueden parametrizar: si hay que concatenarlos, usa una lista blanca corta o, mejor, un mapa de la entrada del usuario a tus propios valores (y rechaza si no está en el mapa).
+- ORMs y query builders son seguros si parametrizan por dentro (los buenos lo hacen); el riesgo vuelve en el SQL directo y en sus métodos `raw`/`Unsafe`. No escribas tu propio escape.
