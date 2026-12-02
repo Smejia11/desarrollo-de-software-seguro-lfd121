@@ -50,6 +50,7 @@ El curso se organiza en tres partes:
 12. [Reutilizar software de forma segura](12-reutilizacion-de-software/README.md) — evaluar OSS, typosquatting, confusión de dependencias, SBOM, actualizar e interfaces obsoletas
 13. [Validación de entrada](13-validacion-de-entrada/README.md) — validar formatos de datos, JSON y JSON Schema
 14. [Procesamiento seguro de datos](14-procesamiento-seguro-de-datos/README.md) — datos no confiables, credenciales, seguridad de memoria y comportamiento indefinido
+15. [Llamar a otros programas](15-llamar-a-otros-programas/README.md) — inyección SQL y de comandos, rutas seguras, errores, logs y DoS
 
 ## Progreso
 
@@ -69,6 +70,7 @@ El curso se organiza en tres partes:
 | Reutilizar software de forma segura | Completado |
 | Validación de entrada | Completado |
 | Procesamiento seguro de datos | Completado |
+| Llamar a otros programas | En curso |
 | Parte 1 — Requisitos, diseño y reutilización | Pendiente |
 | Parte 2 — Implementación | Pendiente |
 | Parte 3 — Verificación y temas especializados | Pendiente |
