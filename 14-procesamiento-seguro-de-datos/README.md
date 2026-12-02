@@ -354,6 +354,56 @@ sequenceDiagram
 
 CWE relacionados: [CWE-119](https://cwe.mitre.org/data/definitions/119.html) (restricción incorrecta de operaciones dentro de los límites de un búfer) y [CWE-118](https://cwe.mitre.org/data/definitions/118.html) (acceso incorrecto a un recurso indexable, "error de rango").
 
+## Cómo contrarrestar los desbordamientos de búfer
+
+Hay muchos artículos y cursos sobre por qué este problema es tan peligroso, pero para desarrollar basta con una regla: **asegúrate de que toda lectura y escritura quede siempre dentro de sus límites.**
+
+### 1. Usa lenguajes con seguridad de memoria (y no la desactives)
+
+La solución más simple: **siempre que sea práctico, usa un lenguaje memory-safe y mantén la protección activada.** Casi todos los lenguajes lo son por defecto: si te sales del búfer, lo redimensionan o lanzan un error en vez de ceder el control al atacante. Es lo más fácil cuando escribes código desde cero.
+
+A veces no es práctico: muchos kernels y aplicaciones críticas en rendimiento están en C o C++, y Rust, C# o Ada permiten desactivar las comprobaciones. En ese caso:
+
+- **Limita al mínimo el código inseguro**: en Rust, C# o Ada, reduce todo lo posible el código que corre con la protección desactivada.
+- En bases grandes de C/C++, **reescribe en un lenguaje seguro las partes más expuestas o riesgosas**.
+- Ejemplo: **Firefox** estaba escrito sobre todo en C++; desde **2017** Mozilla fue reemplazando partes por **Rust** (proyecto *Oxidation*), y cada vez hay más Firefox en Rust.
+
+### 2. Si tienes que programar sin seguridad de memoria
+
+Tienes que implementar **tú mismo todas las comprobaciones**. Cada una es fácil; lo difícil es **no equivocarse nunca**, y hasta los desarrolladores expertos se equivocan.
+
+- Apóyate en **herramientas, revisiones de código y pruebas** (se verán en la Parte 3).
+- Si una comprobación falla, lo más seguro es **rechazar la entrada y no hacer nada**. **Recortar** los datos parece inofensivo, pero puede dejar que el atacante influya en lo que queda en memoria, y saber si eso es explotable es muy difícil.
+
+### Prácticas más seguras en C
+
+| | Qué hacer |
+| --- | --- |
+| ❌ **Evitar funciones propensas a desbordes** | `strcpy()` y `strcat()`. Incluso `strncpy()` y `strncat()` se usan mal fácilmente (errores *off by one*, ineficiencia) |
+| ✅ **Alternativas más seguras** | `snprintf()` (escribe con formato sin pasarse de una longitud) y `memccpy()` (copia sin exceder un máximo). **Aun así, revisa su valor de retorno** por si hubo truncamiento y manéjalo de forma segura (a menudo, dejando de procesar la entrada) |
+| ✅ **Memoria dinámica** | `asprintf()` / `vasprintf()` reservan un string nuevo del tamaño necesario. **Libera** la memoria cuando no se use y **solo una vez**. Si no puedes seguir esto con disciplina, probablemente no deberías usar C |
+
+```c
+char dest[16];
+int n = snprintf(dest, sizeof dest, "%s", entrada);
+if (n < 0 || (size_t)n >= sizeof dest) {
+    return ERROR;            // no cupo: rechazar, no seguir con datos recortados
+}
+```
+
+### 3. Endurecimiento (*hardening*) del compilador y del sistema operativo
+
+| Medida | Qué hace | En gcc/clang |
+| --- | --- | --- |
+| **ASLR** (aleatorización del espacio de direcciones) | Coloca los objetos en posiciones aleatorias de memoria, así es más difícil apuntar a uno concreto | Requiere modo PIE: `-fPIE` |
+| **Memoria no ejecutable** | La memoria con instrucciones no puede ser escribible a la vez: cuesta más modificar el programa o inyectar código | (lo aplican el SO y el enlazador) |
+| **Canarios** (*canaries*) | Antes de retornar, ciertas funciones comprueban un valor "guardián"; si cambió, hubo un desbordamiento de escritura | `-fstack-protector` |
+| **Inserción automática de comprobaciones de límites** | El compilador añade comprobaciones aunque el código no las pidiera | `-D_FORTIFY_SOURCE=2` |
+
+Actívalas en **compilación, pruebas y producción** si escribes o llamas a código sin seguridad de memoria. Pero ojo: **frenan muchos ataques, no eliminan el riesgo**. En el mejor caso convierten "el atacante toma el control" en "el programa deja de funcionar"… y ese es el **mejor** caso.
+
+> **La única forma de no tener código vulnerable es no tener código vulnerable.**
+
 > En Node: JavaScript es memory-safe (leer fuera de un array da `undefined`, escribir lo agranda). Pero `Buffer.allocUnsafe()` devuelve memoria **sin inicializar** que puede contener datos viejos (secretos): usa `Buffer.alloc()` salvo que vayas a sobrescribirla toda.
 
 ## Ideas clave
@@ -374,3 +424,4 @@ CWE relacionados: [CWE-119](https://cwe.mitre.org/data/definitions/119.html) (re
 - La seguridad de memoria es parte del comportamiento indefinido (el sistema no garantiza nada). Aunque tu lenguaje sea seguro, puedes heredar estos fallos del código C/C++ al que llamas (runtime, addons nativos).
 - Lecturas/escrituras fuera de límites: CWE-787 fue el #1 del Top 25 de 2021. Según el lenguaje: se redimensiona, da error, o (C/C++) se acepta como comportamiento indefinido → corrupción de memoria, fuga de secretos, ejecución de código. *Stack smashing* (pila) y *heap smashing* (heap).
 - Las lecturas fuera de límites también son críticas: Heartbleed (2014) filtró claves privadas porque OpenSSL confiaba en la longitud declarada por el cliente. Basta un byte fuera de límites para una vulnerabilidad crítica.
+- Contra los desbordamientos: usa lenguajes memory-safe y no desactives la protección; si no puedes, limita el código inseguro, comprueba todo, rechaza (no recortes) y evita `strcpy`/`strcat` (usa `snprintf`/`memccpy` revisando el retorno). El *hardening* (ASLR, memoria no ejecutable, canarios, `_FORTIFY_SOURCE`) ayuda, pero no elimina el riesgo.
