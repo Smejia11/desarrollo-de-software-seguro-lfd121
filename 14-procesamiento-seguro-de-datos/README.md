@@ -154,6 +154,69 @@ flowchart LR
 | Uso de credenciales *hardcoded* | [CWE-798](https://cwe.mitre.org/data/definitions/798.html) | #16 en 2021, #19 en 2019 |
 | Credenciales insuficientemente protegidas | [CWE-522](https://cwe.mitre.org/data/definitions/522.html) | #21 en 2021, #27 en 2019 |
 
+## Tipos de datos y conversiones
+
+Casi todos los lenguajes tienen varios **tipos de datos** (enteros, punto flotante, caracteres, strings) y algún tipo de **verificación de tipos**:
+
+| Verificación | Cuándo | Ejemplo |
+| --- | --- | --- |
+| **Estática** | Antes de ejecutar | TypeScript (`tsc`), Java, Rust |
+| **Dinámica** | En tiempo de ejecución | JavaScript, Python, PHP |
+
+Estas comprobaciones ayudan a evitar operaciones no previstas entre tipos incompatibles y a veces **avisan o impiden** problemas graves.
+
+### Conversiones y *casts*
+
+A veces hay que **convertir** (o hacer *cast* de) un valor a otro tipo. Es necesario, pero las conversiones incorrectas causan **una cantidad desproporcionada de vulnerabilidades**:
+
+- Pueden **perder información** (truncar, redondear, desbordar).
+- Pueden producir un **valor completamente inesperado**.
+- **Revisa toda conversión**, sobre todo las que pueden perder información, y pregúntate si hay riesgo.
+- En lenguajes con `const`, **quitar el `const` con un *cast*** es peligroso: permite cambiar un valor del que otras partes del sistema dependen que no cambie.
+
+```js
+// Ejemplos en JavaScript de conversiones que sorprenden
+parseInt('12abc');        // 12 (ignora el resto en silencio)
+Number('');               // 0 (un campo vacío se vuelve 0)
+Number('0x1F');           // 31
+'5' * '2';                // 10, pero '5' + '2' → '52'
+(2 ** 53 + 1) === 2 ** 53 // true: se pierde precisión
+```
+
+### Confusión de tipos (*type confusion*)
+
+Caso especial: se accede a un recurso **con un tipo incompatible con su tipo original**. Es una **conversión incorrecta silenciosa**.
+
+- En **C/C++** es fácil con los **`union`**: la misma zona de memoria admite varios tipos, y el programador debe garantizar que cada lectura o escritura use el tipo correcto.
+- **No es exclusivo de C/C++**: puede pasar en cualquier lenguaje donde la misma variable pueda interpretarse de varias formas. MITRE (CWE-843) menciona **PHP** (enviar **arrays** donde se esperan **escalares**, o al revés) y **Perl** (conversión automática al usar una variable como si fuera de otro tipo).
+
+En Node/Express pasa exactamente lo mismo:
+
+```js
+// ?role=admin&role=user  → req.query.role es un ARRAY: ['admin', 'user']
+// {"password": {"$ne": ""}} → un OBJETO donde esperabas un string (inyección NoSQL en MongoDB)
+User.findOne({ email: req.body.email, password: req.body.password }); // ❌ peligro
+
+if (typeof req.body.password !== 'string') return res.status(400).end(); // ✅ comprobar el tipo
+```
+
+> Por eso tu librería `express-validator-regex-timeout-sm` rechaza todo lo que no sea string (`ERR_VALUE_NOT_STRING`) en lugar de convertirlo.
+
+### Lo que NO cuenta como conversión: *truthy*
+
+Comprobar si un valor es **truthy** en un `if` o `while` no se considera una conversión para este tema; es solo una forma abreviada de evaluar una condición. En JavaScript, todo es truthy **excepto** estos valores *falsy*:
+
+`false`, `0`, `-0`, `0n`, `""`, `null`, `undefined` y `NaN`.
+
+(Ojo de todos modos: `if (cantidad)` trata el `0` como "no hay valor".)
+
+### Por qué importa (CWE)
+
+| Debilidad | CWE | Ranking CWE Top 25 |
+| --- | --- | --- |
+| Conversión o *cast* de tipo incorrecto | [CWE-704](https://cwe.mitre.org/data/definitions/704.html) | #28 en 2019 |
+| Confusión de tipos (acceso con tipo incompatible) | [CWE-843](https://cwe.mitre.org/data/definitions/843.html) | #36 en 2021 |
+
 ## Ideas clave
 
 - Validar la entrada no basta: los datos de origen no confiable siguen siendo peligrosos mientras se procesan.
@@ -166,3 +229,5 @@ flowchart LR
 - Nunca entregues software con credenciales por defecto (`admin/admin`): usa un modo de primer inicio que obligue a crear una credencial única, o pídela cada vez.
 - Credenciales *hardcoded* = error siempre (CWE-798): quedan en el repo y en su historial. Base64/ROT13 no protegen nada.
 - Entrantes: hash iterado con sal por usuario (Argon2id). Salientes: fuera del código, idealmente cifradas o en un gestor de secretos; como mínimo con permisos restrictivos. Variables de entorno: más débiles, pero mejor que el código.
+- Las conversiones y casts incorrectos causan muchas vulnerabilidades (CWE-704): revisa toda conversión, sobre todo las que pierden información. Nunca quites un `const` con un cast.
+- Confusión de tipos (CWE-843): usar un dato como si fuera de otro tipo. En Express: arrays en la query y objetos en el body donde esperabas strings → comprueba el tipo.
