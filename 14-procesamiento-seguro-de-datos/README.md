@@ -324,6 +324,34 @@ flowchart TD
     D --> E["Al retornar, la función salta<br/>al código del atacante"]
 ```
 
+### Las lecturas también son peligrosas: Heartbleed
+
+- Si un atacante logra que tu programa **escriba** fuera de su búfer, el resultado suele ser una vulnerabilidad grave en la que el atacante puede hacer que el programa haga **cualquier cosa**.
+- Históricamente preocupaban más las **escrituras** que las **lecturas**, pero **Heartbleed (2014)** demostró que una lectura fuera de límites también puede ser **extremadamente peligrosa**: revela información sensible y puede permitir **comprometer el sistema por completo**.
+- Incluso **un solo byte** de lectura o escritura fuera de límites puede ser una vulnerabilidad crítica.
+
+**Heartbleed ([CVE-2014-0160](https://cve.mitre.org/cgi-bin/cvename.cgi?name=cve-2014-0160))**
+
+| | |
+| --- | --- |
+| **Dónde** | OpenSSL, una librería criptográfica usadísima |
+| **Debilidad** | **Lectura más allá del final de un búfer** (*buffer over-read*) en el *heap*, por **validación de entrada incorrecta** |
+| **Qué filtraba** | Datos muy sensibles que maneja OpenSSL, como las **claves privadas** de los servidores |
+| **Impacto** | Afectó a muchísimos sitios populares: secuestro de cuentas y filtración de datos de **millones de pacientes** |
+
+Cómo funcionaba: el mensaje *heartbeat* de TLS dice "te envío N bytes, devuélvemelos". OpenSSL **confiaba en la longitud N que declaraba el cliente** en lugar de comprobarla contra lo que realmente recibió. El atacante enviaba 1 byte y declaraba 64 KB → el servidor devolvía su byte **más ~64 KB de memoria contigua** (contraseñas, cookies, claves).
+
+```mermaid
+sequenceDiagram
+    participant A as Atacante
+    participant S as Servidor (OpenSSL)
+    A->>S: Heartbeat: "hola" (declara longitud 64 KB)
+    Note over S: No compara la longitud declarada<br/>con los 4 bytes recibidos
+    S-->>A: "hola" + ~64 KB de memoria del heap<br/>(claves, cookies, contraseñas)
+```
+
+> Es un fallo de **validación de entrada** (capítulo anterior) que se convierte en un fallo de **seguridad de memoria**: nunca confíes en una longitud que te dice el atacante.
+
 CWE relacionados: [CWE-119](https://cwe.mitre.org/data/definitions/119.html) (restricción incorrecta de operaciones dentro de los límites de un búfer) y [CWE-118](https://cwe.mitre.org/data/definitions/118.html) (acceso incorrecto a un recurso indexable, "error de rango").
 
 > En Node: JavaScript es memory-safe (leer fuera de un array da `undefined`, escribir lo agranda). Pero `Buffer.allocUnsafe()` devuelve memoria **sin inicializar** que puede contener datos viejos (secretos): usa `Buffer.alloc()` salvo que vayas a sobrescribirla toda.
@@ -345,3 +373,4 @@ CWE relacionados: [CWE-119](https://cwe.mitre.org/data/definitions/119.html) (re
 - C y C++ no son memory-safe; Rust, C# y Ada lo son salvo que se desactive (`unsafe`, `pragma Suppress`). ~70 % de las vulnerabilidades de Microsoft (2006-2018) fueron de seguridad de memoria.
 - La seguridad de memoria es parte del comportamiento indefinido (el sistema no garantiza nada). Aunque tu lenguaje sea seguro, puedes heredar estos fallos del código C/C++ al que llamas (runtime, addons nativos).
 - Lecturas/escrituras fuera de límites: CWE-787 fue el #1 del Top 25 de 2021. Según el lenguaje: se redimensiona, da error, o (C/C++) se acepta como comportamiento indefinido → corrupción de memoria, fuga de secretos, ejecución de código. *Stack smashing* (pila) y *heap smashing* (heap).
+- Las lecturas fuera de límites también son críticas: Heartbleed (2014) filtró claves privadas porque OpenSSL confiaba en la longitud declarada por el cliente. Basta un byte fuera de límites para una vulnerabilidad crítica.
