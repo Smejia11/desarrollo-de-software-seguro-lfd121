@@ -49,6 +49,7 @@ El curso se organiza en tres partes:
 11. [Diseño seguro](11-diseno-seguro/README.md) — principios de Saltzer y Schroeder, mínimo privilegio, mediación completa, TOCTOU, hardening
 12. [Reutilizar software de forma segura](12-reutilizacion-de-software/README.md) — evaluar OSS, typosquatting, confusión de dependencias, SBOM, actualizar e interfaces obsoletas
 13. [Validación de entrada](13-validacion-de-entrada/README.md) — validar formatos de datos, JSON y JSON Schema
+14. [Procesamiento seguro de datos](14-procesamiento-seguro-de-datos/README.md) — datos no confiables, credenciales, seguridad de memoria y comportamiento indefinido
 
 ## Progreso
 
@@ -67,6 +68,7 @@ El curso se organiza en tres partes:
 | Diseño seguro | Completado |
 | Reutilizar software de forma segura | Completado |
 | Validación de entrada | Completado |
+| Procesamiento seguro de datos | En curso |
 | Parte 1 — Requisitos, diseño y reutilización | Pendiente |
 | Parte 2 — Implementación | Pendiente |
 | Parte 3 — Verificación y temas especializados | Pendiente |
