@@ -413,6 +413,68 @@ await knex.raw(`SELECT * FROM users WHERE email = '${email}'`); // ❌
 
 **Usar bien librerías de sentencias parametrizadas** hace mucho más fácil escribir código seguro, lo hace más legible, absorbe las diferencias entre bases de datos y a menudo es **más rápido** que escapar metacaracteres tú mismo.
 
+## Inyección de comandos del sistema operativo (*shell injection*)
+
+Es parecida a la inyección SQL: información (casi siempre texto), parte confiable y parte del atacante, se envía a un **intérprete que ejecuta lo que recibe**. La diferencia: en vez de a una base de datos, va al **intérprete de comandos del SO**, la **shell**.
+
+### Dónde hay shells
+
+Casi en todas partes, incluso en sistemas embebidos pequeños como **televisores** y **routers**. Sirven para combinar programas, hacer comprobaciones rápidas, depurar…
+
+| Sistema | Shells habituales |
+| --- | --- |
+| Unix/Linux | `bash`, `dash`, `ksh`, `zsh`, `csh` |
+| macOS | Trae una de serie y se pueden instalar otras |
+| Windows | `cmd.exe`, `command.exe`, **PowerShell** |
+
+Una shell es simplemente un programa que recibe comandos y ejecuta programas según le indiquen.
+
+### Por qué ocurre
+
+Muchos lenguajes facilitan llamar a una shell, construyendo el comando **dinámicamente** y ejecutándolo. El peligro está en **mezclar datos del atacante con comandos que va a interpretar la shell**: `;`, `|`, `&&`, `` ` ``, `$()`, `>`… son metacaracteres.
+
+```js
+// ❌ El usuario envía: archivo.txt; rm -rf ~
+exec(`cat ${req.query.file}`);   // la shell ejecuta "cat archivo.txt" y luego "rm -rf ~"
+```
+
+### Prefiere ejecutar el programa directamente (sin shell)
+
+Si solo necesitas llamar a otro programa con parámetros, **no construyas ni interpretes un comando de shell**: llama al programa directamente. Es más eficiente y **mucho más fácil de usar con seguridad**.
+
+| Lenguaje | ✅ Preferir (sin shell) | ❌ Evitar (usa shell) |
+| --- | --- | --- |
+| **C** | `execve(3)` | `system(3)` |
+| **Python** | `subprocess.run()` / `subprocess.call()` con `shell=False` (por defecto) | `shell=True`, `os.system()` |
+| **Node.js** | `child_process.spawn()` / `child_process.execFile()` con `shell: false` (por defecto) | `shell: true`, `child_process.exec()` |
+
+```js
+const { execFile } = require('node:child_process');
+// ✅ Sin shell: el nombre llega como UN argumento, aunque contenga ";" o espacios
+execFile('cat', ['--', req.query.file], (err, stdout) => { /* ... */ });
+```
+
+Si ves código que **concatena strings** (incluidos strings con formato) para ejecutarlos en una shell, con entrada no confiable, **preocúpate mucho**. Se puede hacer de forma segura, pero es mejor evitarlo cuando sea razonable.
+
+### Si no queda más remedio que usar la shell
+
+| Riesgo | Qué hacer |
+| --- | --- |
+| **Escape** | **Nada de listas negras**: muchas "listas de metacaracteres de shell" están mal porque se dejan alguno. **Escapa todos los caracteres salvo los de una lista blanca**. En general `A-Z`, `a-z` y `0-9` no son metacaracteres; a partir de ahí, revisa con mucho cuidado y **entrecomilla** lo necesario |
+| **Interpretación incorrecta** | Asegúrate de que el dato no se malinterprete ni por la shell ni por el programa invocado: un parámetro que empieza por **`-`** puede tomarse como **opción**, y uno que empieza por **`/`** como el **directorio raíz** |
+
+```sh
+# Un archivo llamado "-rf" pasado a rm se toma como opción, no como nombre
+rm -- "$archivo"     # "--" marca el fin de las opciones
+rm ./"$archivo"      # o anteponer "./"
+```
+
+Todo lo que pase a la shell (argumentos, nombres de archivo, otros valores) debe **validarse y escaparse** para que no se interprete de forma no prevista.
+
+> En resumen: las shells son **fáciles de usar mal**. Evita los comandos dinámicos cuando puedas, y valida y escapa todo cuando no puedas.
+
+> Inyección de comandos del SO: [CWE-78](https://cwe.mitre.org/data/definitions/78.html), **#5** del CWE Top 25 en 2021 (#11 en 2019).
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -427,3 +489,4 @@ await knex.raw(`SELECT * FROM users WHERE email = '${email}'`); // ❌
 - Los procedimientos almacenados no protegen solos: si construyen SQL dinámico concatenando, también son inyectables. Dentro de ellos, usa también consultas parametrizadas (p. ej. `sp_executesql`).
 - Tablas, columnas y ASC/DESC no se pueden parametrizar: si hay que concatenarlos, usa una lista blanca corta o, mejor, un mapa de la entrada del usuario a tus propios valores (y rechaza si no está en el mapa).
 - ORMs y query builders son seguros si parametrizan por dentro (los buenos lo hacen); el riesgo vuelve en el SQL directo y en sus métodos `raw`/`Unsafe`. No escribas tu propio escape.
+- Inyección de comandos del SO (CWE-78, #5 en 2021): no mezcles datos del atacante en comandos de shell. Llama al programa directamente (`execFile`/`spawn` sin shell en Node, `subprocess` sin `shell=True` en Python, `execve` en C). Si hay que usar shell: lista blanca de caracteres, escapar/entrecomillar todo, y cuidado con argumentos que empiezan por `-` o `/` (usa `--`).
