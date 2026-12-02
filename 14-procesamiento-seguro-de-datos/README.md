@@ -74,6 +74,33 @@ flowchart LR
 
 **Sea cual sea la dirección, las credenciales deben protegerse.** Las siguientes lecciones tratan cómo **evitar credenciales por defecto** y cómo **no dejar credenciales escritas en el código**.
 
+## Evitar credenciales por defecto
+
+**El software nunca debe entregarse con credenciales por defecto.** Hay infinidad de páginas web que recopilan credenciales por defecto como `admin/admin`. En cuanto alguien encuentra las tuyas, tarde o temprano acaban en esas listas.
+
+| Si la credencial por defecto es... | El atacante puede entrar a... |
+| --- | --- |
+| **Entrante** | **Tu** software |
+| **Saliente** | El software **de otros** al que tu sistema se conecta |
+
+- Si el software tiene **muchas instalaciones**, todas quedan vulnerables **a la vez**.
+- **Los usuarios casi siempre aceptan el valor por defecto**: si el valor por defecto es inseguro, el software es inseguro.
+- **Ofuscar el código no basta**: muchos atacantes son muy hábiles extrayendo y analizando ejecutables.
+
+### La solución habitual: modo "primer inicio de sesión"
+
+El software **detecta que todavía no hay credencial** (contraseña o clave) y **obliga al usuario a crear una única**. Y eso suponiendo que haga falta guardarla: a veces basta con **pedirla cada vez**.
+
+```mermaid
+flowchart TD
+    A["Arranque / primer acceso"] --> B{"¿Ya existe una credencial?"}
+    B -->|"No"| C["Modo primer inicio:<br/>el usuario crea una credencial única"]
+    B -->|"Sí"| D["Login normal"]
+    C --> D
+```
+
+> En Node: en vez de `const ADMIN_PASS = 'admin'`, al arrancar comprueba si existe un admin. Si no, exige crearlo (por ejemplo con un script de instalación o un token de configuración de un solo uso) y guarda solo el **hash** de la contraseña.
+
 ## Ideas clave
 
 - Validar la entrada no basta: los datos de origen no confiable siguen siendo peligrosos mientras se procesan.
@@ -83,3 +110,4 @@ flowchart LR
 - Si ya tienes un dato verificado, úsalo (ej.: enviar el reset al email de la BD, no al que escribió el usuario).
 - Los datos no confiables son "radiactivos": cuidado en cada operación.
 - Credenciales entrantes (las recibes y verificas) y salientes (las envías para identificarte): ambas hay que protegerlas.
+- Nunca entregues software con credenciales por defecto (`admin/admin`): usa un modo de primer inicio que obligue a crear una credencial única, o pídela cada vez.
