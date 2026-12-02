@@ -101,6 +101,59 @@ flowchart TD
 
 > En Node: en vez de `const ADMIN_PASS = 'admin'`, al arrancar comprueba si existe un admin. Si no, exige crearlo (por ejemplo con un script de instalación o un token de configuración de un solo uso) y guarda solo el **hash** de la contraseña.
 
+## Evitar credenciales escritas en el código (*hardcoded*)
+
+Una **credencial *hardcoded*** es la que está guardada en el código fuente, en el código compilado o en cualquier lugar que **una persona autorizada no pueda cambiar rápidamente**.
+
+**Siempre son un error.** Las credenciales deben cambiarse al instalar el software por primera vez y deben ser **fáciles y rápidas de cambiar**.
+
+- El código vive en un sistema de control de versiones: cualquier credencial que esté ahí la ve **todo el que tenga acceso al repo**, que suele ser mucha más gente de la que necesita conocerla (y queda en el **historial de git** aunque la borres después).
+- Disfrazarlas con codificaciones reversibles como **Base64** o **ROT13** **no las hace seguras**.
+
+| ❌ No hagas esto | ✅ Haz esto |
+| --- | --- |
+| Guardar contraseñas o claves en el código | Mantener las credenciales **separadas del código** |
+| Codificarlas con esquemas reversibles (Base64, ROT13…) | Usar un **almacén de secretos** o **algoritmos de hash** adecuados |
+| Reutilizar las mismas credenciales en todos los entornos | Exigir **credenciales nuevas al instalar** (y distintas por entorno) |
+
+- Los **certificados de clave pública** normalmente no son secretos, pero puede que haya que **actualizarlos**.
+- Las demás credenciales suelen ser secretas y hay que protegerlas **al menos tanto como sea necesario**.
+- Existen **herramientas que detectan credenciales *hardcoded*** en el código (se verán más adelante; por ejemplo, el *secret scanning* de GitHub o gitleaks).
+
+### Autenticación entrante (contraseñas)
+
+Guarda las credenciales **aparte** y usa un algoritmo **diseñado específicamente** para ellas: un **hash criptográfico iterado, con sal (*salt*) por usuario**, como **Argon2id**. (Se profundiza en el capítulo de Criptografía, parte 3.)
+
+```js
+const argon2 = require('argon2');
+const hash = await argon2.hash(password, { type: argon2.argon2id }); // guarda solo el hash
+const ok = await argon2.verify(hash, intento);                       // login
+```
+
+### Autenticación saliente (tu software se identifica ante otros)
+
+Guarda las credenciales **fuera del código**, en un almacenamiento **protegido de todos los externos**, incluidos otros usuarios locales del mismo servidor o *host* de la nube.
+
+```mermaid
+flowchart LR
+    A["En el código fuente<br/>(CWE-798)"] --> B["Variable de entorno<br/>(más débil, aceptable a veces)"] --> C["Archivo / tabla con<br/>permisos mínimos"] --> D["Almacén cifrado o<br/>gestor de secretos"]
+```
+
+*(de peor a mejor)*
+
+- **Lo ideal:** un archivo o base de datos **cifrado**. A menudo es difícil (*¿dónde guardas la clave que abre la clave?*); los gestores de secretos en la nube, como **Azure Key Vault** con identidad administrada en AKS, resuelven ese problema porque la identidad la da la plataforma.
+- **Como mínimo:** un archivo o tabla con **permisos tan restrictivos como sea posible**.
+- **Variables de entorno:** son **más débiles**, porque su valor está disponible para **todo el proceso** que las carga (cualquier dependencia puede leer `process.env`). En algunos casos es aceptable, y **siempre es mucho mejor que dejarlas en el código**.
+
+> Detalle práctico: por eso la librería `express-validator-regex-timeout-sm` arranca sus workers con `env: {}`; el código que evalúa la regex no necesita ver los secretos de `process.env`.
+
+### Por qué importa (CWE)
+
+| Debilidad | CWE | Ranking CWE Top 25 |
+| --- | --- | --- |
+| Uso de credenciales *hardcoded* | [CWE-798](https://cwe.mitre.org/data/definitions/798.html) | #16 en 2021, #19 en 2019 |
+| Credenciales insuficientemente protegidas | [CWE-522](https://cwe.mitre.org/data/definitions/522.html) | #21 en 2021, #27 en 2019 |
+
 ## Ideas clave
 
 - Validar la entrada no basta: los datos de origen no confiable siguen siendo peligrosos mientras se procesan.
@@ -111,3 +164,5 @@ flowchart TD
 - Los datos no confiables son "radiactivos": cuidado en cada operación.
 - Credenciales entrantes (las recibes y verificas) y salientes (las envías para identificarte): ambas hay que protegerlas.
 - Nunca entregues software con credenciales por defecto (`admin/admin`): usa un modo de primer inicio que obligue a crear una credencial única, o pídela cada vez.
+- Credenciales *hardcoded* = error siempre (CWE-798): quedan en el repo y en su historial. Base64/ROT13 no protegen nada.
+- Entrantes: hash iterado con sal por usuario (Argon2id). Salientes: fuera del código, idealmente cifradas o en un gestor de secretos; como mínimo con permisos restrictivos. Variables de entorno: más débiles, pero mejor que el código.
