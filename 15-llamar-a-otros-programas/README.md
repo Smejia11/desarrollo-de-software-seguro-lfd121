@@ -251,6 +251,81 @@ client.query(text, values, (err, res) => { /* ... */ });
 
 Más ejemplos para muchos lenguajes y frameworks: [OWASP Query Parameterization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Query_Parameterization_Cheat_Sheet.html) y [Bobby Tables](https://bobby-tables.com/).
 
+## ¿Dónde se procesan los parámetros? Lado de la BD vs. lado de la aplicación
+
+Un detalle importante y sutil de las sentencias parametrizadas es **dónde se procesan los parámetros**:
+
+| | **Lado del DBMS** (*server-side*) | **Lado de la aplicación** (*client-side*) |
+| --- | --- | --- |
+| Quién hace el trabajo | La propia **base de datos** | Una **librería** dentro de tu aplicación |
+| Cómo | Recibe la plantilla y los datos por separado | Inserta **caracteres de escape** en el texto y envía un único string |
+| Seguridad | ✅ **Lo mejor** | ⚠️ Mejor que escapar a mano, pero puede fallar |
+| Facilidad | Más trabajo de implementar | Más fácil de implementar (por eso varias librerías lo usan) |
+
+**Por qué el lado del DBMS es más seguro:**
+- Conoce las **reglas de escape actuales** y puede usar mecanismos eficientes en vez de insertar caracteres de escape.
+- Conoce las **codificaciones de caracteres** y los **tipos de datos** esperados.
+- Su código suele estar **revisado por expertos en seguridad**.
+
+### Cómo puede fallar el lado de la aplicación
+
+La librería puede **interpretar la entrada de forma distinta** a la base de datos:
+
+1. Está pensada para **otra versión** del DBMS, con otra lista de caracteres que escapar.
+2. Interpreta o escapa mal los **caracteres multibyte** (ver los *exploits* multibyte de PHP/MySQL).
+3. Parametriza **tipos complejos** (arrays, objetos, diccionarios). No analiza el SQL como lo haría el DBMS: suele hacer **sustituciones de texto simples** y tiene que **adivinar** qué tipo se espera. Esa suposición puede ser explotable, sobre todo en **lenguajes sin tipos estáticos** (como JavaScript), donde es fácil que llegue un tipo complejo inesperado.
+
+### Ejemplo real: `mysqljs/mysql` en Node (2022)
+
+```js
+// Consulta parametrizada... aparentemente segura
+connection.query(
+  'SELECT * FROM accounts WHERE username = ? AND password = ?',
+  [username, password]
+);
+
+// El atacante envía JSON: { "username": "admin", "password": { "password": 1 } }
+// password ya no es un string, es un OBJETO
+```
+
+La librería expande el objeto como pares `clave = valor`, sin notar que aquí no tiene sentido:
+
+```sql
+... AND password = `password` = 1
+```
+
+MySQL evalúa ``password = `password` `` → **1** (verdadero, compara la columna consigo misma) y luego `1 = 1` → **verdadero**. La condición **siempre se cumple** → **se salta la autenticación por completo**.
+
+```mermaid
+flowchart LR
+    A["password = { password: 1 }"] --> B["La librería expande el objeto"]
+    B --> C["password = `password` = 1"]
+    C --> D["(1) = 1 → verdadero"]
+    D --> E["Login sin contraseña"]
+```
+
+### Soluciones
+
+| Enfoque | Qué hacer | Limitación |
+| --- | --- | --- |
+| **Solución segura** | Que la librería **no expanda tipos complejos** salvo que el desarrollador lo permita explícitamente | Puede ser poco práctico si la app ya depende de ello. En `mysqljs/mysql`, `stringifyObjects: true` en `mysql.createConnection` ayuda, pero **solo** para objetos genéricos, **no para arrays** |
+| **Solución general** | **Verifica el tipo de cada dato antes de llamar a la librería**: si se espera un string, exige que sea un string | Fácil en lenguajes con tipos estáticos (declaras el tipo). Sin tipos estáticos lleva más trabajo y puedes olvidar una comprobación al modificar el código, pero es más flexible |
+
+```js
+// Solución general en Express
+if (typeof req.body.username !== 'string' || typeof req.body.password !== 'string') {
+  return res.status(400).json({ error: 'Invalid credentials' });
+}
+// (o express-validator: body('password').isString())
+```
+
+### Recomendaciones finales
+
+- Suele ser **difícil saber** si una librería usa procesamiento del lado del DBMS o de la aplicación; a veces solo existe el segundo. Pedir una **sentencia preparada** a veces fuerza el lado del DBMS, pero **no lo des por hecho**: lee la documentación (p. ej. en `mysql2`, `execute()` usa sentencias preparadas en el servidor y `query()` no).
+- Si puedes elegir, **prefiere el lado del DBMS**. Si no, **valida con cuidado el tipo** de todo lo que llega a la librería.
+
+> **Lección general:** distintos componentes pueden **interpretar la misma entrada de forma distinta**. Un atacante puede explotarlo con una entrada que parece inofensiva para una parte del sistema pero es maliciosa para otra.
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -261,3 +336,4 @@ Más ejemplos para muchos lenguajes y frameworks: [OWASP Query Parameterization 
 - Inyección SQL (SQLi): concatenar datos del atacante en una consulta permite que una comilla cierre el string y lo demás se ejecute como SQL (`Fred' OR 'a'='a` devuelve toda la tabla).
 - No construyas consultas concatenando ni con plantillas (template strings de JS, f-strings, interpolación): inseguro por defecto. Escapar a mano cada valor tampoco: alguien se olvidará. Heartland (2007-08): una SQLi acabó en robo de tarjetas y 145 M USD.
 - La solución a la SQLi: sentencias parametrizadas/preparadas (`?`, `$1`): los datos van separados del SQL. Son más simples, fiables, mantenibles y compatibles entre motores.
+- Prefiere parámetros procesados por la BD (lado del servidor). Si los procesa una librería en la app, puede interpretarlos distinto: en `mysqljs/mysql` un objeto `{password: 1}` como parámetro saltaba el login. Comprueba siempre el tipo (`typeof === 'string'`) antes de llamar a la librería.
