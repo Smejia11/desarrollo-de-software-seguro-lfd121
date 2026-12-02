@@ -68,7 +68,7 @@ El curso se organiza en tres partes:
 | Diseño seguro | Completado |
 | Reutilizar software de forma segura | Completado |
 | Validación de entrada | Completado |
-| Procesamiento seguro de datos | En curso |
+| Procesamiento seguro de datos | Completado |
 | Parte 1 — Requisitos, diseño y reutilización | Pendiente |
 | Parte 2 — Implementación | Pendiente |
 | Parte 3 — Verificación y temas especializados | Pendiente |
