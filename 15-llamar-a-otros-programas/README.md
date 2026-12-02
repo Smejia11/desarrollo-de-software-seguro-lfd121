@@ -74,9 +74,55 @@ db.query(`SELECT * FROM users WHERE email = '${email}'`);
 db.query('SELECT * FROM users WHERE email = $1', [email]);
 ```
 
+## Metacaracteres e inyección
+
+¿Por qué algunas rutinas son difíciles de usar con seguridad? Porque muchas aceptan **lenguajes con metacaracteres**: caracteres que **cambian cómo se interpretan otros caracteres** en lugar de ser datos.
+
+- Ejemplo: la **comilla doble `"`** es metacarácter en SQL y en la shell (también `'`, `;`, `|`, `$`, `` ` ``…).
+- Si hay una **especificación de lenguaje**, casi seguro hay metacaracteres.
+- Son muy flexibles y no son problema **si toda la entrada es confiable**. Si parte de los datos puede venir de un atacante, hay que extremar las precauciones.
+
+Si un atacante puede meter metacaracteres en la entrada y **no se escapan exactamente bien**, cuando un **intérprete** lea esa entrada suelen aparecer vulnerabilidades graves y fáciles de explotar: los **ataques de inyección**.
+
+> Una vulnerabilidad de inyección ocurre cuando un programa **acepta datos del atacante** y se los **pasa incorrectamente a un intérprete de comandos**.
+
+```mermaid
+flowchart TD
+    A["CWE-74: Inyección<br/>(neutralización incorrecta de elementos especiales)"] --> B["CWE-94: Inyección de código"]
+    A --> C["CWE-77: Inyección de comandos"]
+    A --> D["CWE-89: Inyección SQL"]
+    A --> E["CWE-78: Inyección de comandos del SO"]
+```
+
+| Fuente | Posición |
+| --- | --- |
+| OWASP Top 10 "Injection" | **#1** en 2017, **#3** en 2021 (y A05 en 2025) |
+| CWE-94 (inyección de código) | #28 en el Top 25 de 2021, #18 en 2019 |
+| CWE-77 (inyección de comandos) | #25 en 2021 |
+
+### Tres formas de enviar datos de forma segura
+
+| Método | Qué hace |
+| --- | --- |
+| **Sanear** (*sanitizing*) | **Quitar** los caracteres ilegales o potencialmente maliciosos (normalmente metacaracteres) |
+| **Escapar** (*escaping*) | **Modificar** caracteres (incluidos algunos metacaracteres) para que no se interpreten mal |
+| **Normalizar** (*normalizing*) | Pasar los datos a un **formato común** (y, como efecto secundario, evitar que causen un problema) |
+
+**Usa librerías y APIs bien probadas** que hagan esto por ti: suelen ser más fáciles de usar con seguridad que hacerlo tú mismo.
+
+### Lo que sigue
+
+Los problemas más frecuentes son enviar datos no confiables a:
+
+1. una **base de datos** → **inyección SQL**;
+2. un **intérprete de comandos del sistema operativo** → **inyección de comandos del SO**.
+
+Si entiendes estos dos casos, es mucho más fácil manejar otros intérpretes (por ejemplo **LDAP**).
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
 - Rutas y nombres de archivo también son entrada peligrosa: path traversal y enlaces.
 - Errores, logs y DoS también forman parte de una integración segura.
 - Al llamar a otros programas: limita sus privilegios (GRANT mínimo), pásales solo valores válidos y prefiere las rutinas fáciles de usar con seguridad (`JSON.parse` > `eval`, `execFile` > `exec`, consultas parametrizadas > concatenar). Desconfía de `eval/exec/system`, de concatenar strings con datos del atacante, de entradas con gramáticas complejas y de herramientas pensadas para humanos.
+- Los metacaracteres (`"`, `'`, `;`, `|`…) cambian cómo se interpretan los datos; si el atacante los mete y no se escapan perfectamente → inyección (CWE-74 y sus casos: SQL CWE-89, comandos del SO CWE-78, código CWE-94). Para enviar datos de forma segura: sanear, escapar o normalizar, con librerías probadas.
