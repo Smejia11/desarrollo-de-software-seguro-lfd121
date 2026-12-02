@@ -326,6 +326,27 @@ if (typeof req.body.username !== 'string' || typeof req.body.password !== 'strin
 
 > **Lección general:** distintos componentes pueden **interpretar la misma entrada de forma distinta**. Un atacante puede explotarlo con una entrada que parece inofensiva para una parte del sistema pero es maliciosa para otra.
 
+## Procedimientos almacenados (*stored procedures*)
+
+Muchas bases de datos permiten **procedimientos almacenados**: procedimientos que viven **dentro de la propia base de datos**.
+
+- **No son seguros por sí mismos**: si un procedimiento almacenado **construye comandos dinámicamente** (por ejemplo, arma una consulta concatenando texto) y lo hace de forma insegura, **también puede sufrir inyección SQL**.
+- **La solución:** usar un mecanismo de **consultas parametrizadas** al construir el comando dinámico **dentro** del procedimiento. Ojo: en algunos sistemas usarlo bien tiene su truco.
+
+```sql
+-- ❌ Vulnerable (SQL Server): concatena el parámetro en SQL dinámico
+CREATE PROCEDURE BuscarAutor @apellido NVARCHAR(50) AS
+  EXEC('SELECT * FROM authors WHERE lastname = ''' + @apellido + '''');
+
+-- ✅ Seguro: SQL dinámico parametrizado con sp_executesql
+CREATE PROCEDURE BuscarAutor @apellido NVARCHAR(50) AS
+  EXEC sp_executesql
+    N'SELECT * FROM authors WHERE lastname = @p',
+    N'@p NVARCHAR(50)', @p = @apellido;
+```
+
+Más información: la documentación de tu librería, el [OWASP Query Parameterization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Query_Parameterization_Cheat_Sheet.html#stored-procedure-examples) y el [OWASP SQL Injection Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html).
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -337,3 +358,4 @@ if (typeof req.body.username !== 'string' || typeof req.body.password !== 'strin
 - No construyas consultas concatenando ni con plantillas (template strings de JS, f-strings, interpolación): inseguro por defecto. Escapar a mano cada valor tampoco: alguien se olvidará. Heartland (2007-08): una SQLi acabó en robo de tarjetas y 145 M USD.
 - La solución a la SQLi: sentencias parametrizadas/preparadas (`?`, `$1`): los datos van separados del SQL. Son más simples, fiables, mantenibles y compatibles entre motores.
 - Prefiere parámetros procesados por la BD (lado del servidor). Si los procesa una librería en la app, puede interpretarlos distinto: en `mysqljs/mysql` un objeto `{password: 1}` como parámetro saltaba el login. Comprueba siempre el tipo (`typeof === 'string'`) antes de llamar a la librería.
+- Los procedimientos almacenados no protegen solos: si construyen SQL dinámico concatenando, también son inyectables. Dentro de ellos, usa también consultas parametrizadas (p. ej. `sp_executesql`).
