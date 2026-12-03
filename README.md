@@ -70,7 +70,7 @@ El curso se organiza en tres partes:
 | Reutilizar software de forma segura | Completado |
 | Validación de entrada | Completado |
 | Procesamiento seguro de datos | Completado |
-| Llamar a otros programas | En curso |
+| Llamar a otros programas | Completado |
 | Parte 1 — Requisitos, diseño y reutilización | Pendiente |
 | Parte 2 — Implementación | Pendiente |
 | Parte 3 — Verificación y temas especializados | Pendiente |
