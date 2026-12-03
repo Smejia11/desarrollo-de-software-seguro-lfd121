@@ -51,6 +51,7 @@ El curso se organiza en tres partes:
 13. [Validación de entrada](13-validacion-de-entrada/README.md) — validar formatos de datos, JSON y JSON Schema
 14. [Procesamiento seguro de datos](14-procesamiento-seguro-de-datos/README.md) — datos no confiables, credenciales, seguridad de memoria y comportamiento indefinido
 15. [Llamar a otros programas](15-llamar-a-otros-programas/README.md) — inyección SQL y de comandos, rutas seguras, errores, logs y DoS
+16. [Envío de salida](16-envio-de-salida/README.md) — XSS, cabeceras HTTP de endurecimiento y formato seguro
 
 ## Progreso
 
@@ -71,6 +72,7 @@ El curso se organiza en tres partes:
 | Validación de entrada | Completado |
 | Procesamiento seguro de datos | Completado |
 | Llamar a otros programas | Completado |
+| Envío de salida | En curso |
 | Parte 1 — Requisitos, diseño y reutilización | Pendiente |
 | Parte 2 — Implementación | Pendiente |
 | Parte 3 — Verificación y temas especializados | Pendiente |
