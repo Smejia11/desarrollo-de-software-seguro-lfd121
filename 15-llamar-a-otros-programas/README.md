@@ -948,6 +948,22 @@ defer f.Close()
 
 Más información: *Error handling and Go* (The Go Blog, Andrew Gerrand, 2011).
 
+### Conclusión sobre el manejo de errores
+
+El manejo de errores es **inevitable**, y hay que asegurarse de que sea **seguro**, no solo la lógica "principal".
+
+- Es **fácil olvidarse** de detectar o manejar un error.
+- Siempre que puedas, usa **enfoques que tengan más probabilidad de funcionar bien** aunque **otros cambien el programa** con el tiempo (excepciones bien capturadas, tipos como `Result`/`Maybe`, *linters* que avisen de promesas sin `await` o de errores ignorados).
+
+> Un manejo de errores fiable protege al programa de **fallos inesperados** y de los **riesgos de seguridad** que aparecen cuando un error **pasa desapercibido**.
+
+| Mecanismo | Ventaja | Riesgo principal |
+| --- | --- | --- |
+| **Códigos de retorno** (C) | Simple | Olvidar comprobarlos; valores de error distintos en cada función |
+| **Excepciones** (Java, JS, Python…) | Separan errores de la lógica; no se ignoran en silencio | Capturar de más (`catch` genérico) o filtrar detalles al usuario |
+| **Tipos `Maybe`/`Result`** (Haskell, Rust, Swift) | El compilador obliga a tratar el error | Ignorarlo a propósito (`unwrap`) |
+| **Retornos múltiples** (Go) | El error va aparte del valor | Olvidar mirar `err` |
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -974,3 +990,4 @@ Más información: *Error handling and Go* (The Go Blog, Andrew Gerrand, 2011).
 - Códigos de retorno: fáciles de olvidar, cada función usa un valor distinto, se mezclan con la lógica. Prefiere excepciones; en C, manejo de errores al final de la función (estilo kernel Linux). Comprueba siempre los retornos: los RNG de IoT ignoraban errores → claves predecibles en ~35.000 millones de dispositivos.
 - Excepciones: en el nivel superior, captura todo, registra sin datos sensibles, libera recursos y responde "hubo un problema"; en el resto, captura solo lo que sabes manejar y relanza lo demás. El atacante puede provocar excepciones a propósito.
 - Maybe/Option/Result (Haskell, Rust `?`, Swift `?.`): el tipo obliga a tratar el error antes de usar el valor; aún se puede ignorar a propósito. Go devuelve `(valor, err)`: evita valores especiales, pero hay que acordarse de mirar `err`.
+- El manejo de errores también tiene que ser seguro: elige mecanismos que sigan funcionando cuando otros modifiquen el código.
