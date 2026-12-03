@@ -1112,6 +1112,73 @@ assert(total >= 0, 'el total nunca puede ser negativo');
 
 **Bonus:** las aserciones hacen más efectivo el ***fuzzing***, porque detectan antes los comportamientos inesperados. Suele ser buena idea poner **muchas**, siempre que comprueben cosas que **siempre** deberían ser ciertas. (El *fuzzing* se verá más adelante.)
 
+## Denegación de servicio (DoS)
+
+Un sistema seguro debe **seguir disponible para los usuarios autorizados incluso bajo ataque**. Es especialmente difícil si es accesible desde Internet: los atacantes pueden lanzar **DoS distribuidos (DDoS)** desde muchos sistemas comprometidos, con **millones o miles de millones** de peticiones. Si el atacante controla suficientes recursos, quizá no puedas contrarrestarlo sin dedicar muchos recursos (y **dinero**) a absorber la carga.
+
+### 1. Diseñar para escalar y ser eficiente
+
+Si el sistema puede **absorber más peticiones**, incluso el tráfico del atacante puede procesarse con normalidad:
+
+- **Diseñar para escalar** (p. ej. contenedores → AKS con autoescalado horizontal).
+- Desplegar en la **nube**, donde escalar es automático o muy rápido.
+- **Cachés y CDNs** (Azure Front Door, Cloudflare).
+- **Reducir el tiempo de ejecución por petición** → más peticiones por segundo. Un buen primer paso: **aprovechar los índices** de la base de datos y **eliminar las consultas "N+1"**.
+- Usar un **sitio estático** cuando esa arquitectura sea viable.
+
+```js
+// ❌ N+1: 1 consulta para los pedidos + 1 por cada pedido para su cliente
+const pedidos = await Pedido.find();
+for (const p of pedidos) p.cliente = await Cliente.findById(p.clienteId);
+// ✅ 2 consultas en total (Mongoose)
+const pedidos = await Pedido.find().populate('clienteId');
+```
+
+### 2. Recuperarse rápido de la sobrecarga
+
+Un atacante con suficientes recursos puede saturar casi cualquier servicio, salvo que gastes mucho dinero. Otra estrategia: **recuperarse rápido**:
+
+- **Automatizar los reinicios** (*liveness probes* de Kubernetes).
+- Que el sistema **reinicie rápido**.
+- Un modo **"backoff"** cuando proceda (**solo lectura** o **servicio limitado**), para mantener algo de funcionalidad durante un ataque agresivo.
+
+### 3. Reducir el consumo de recursos
+
+- Si se asignan recursos **temporalmente** (descriptores de archivo, conexiones, sockets), **controla** su asignación y consumo y **libéralos** cuando ya no hagan falta. No "pierdas" recursos.
+- La **memoria** se gestiona sola en muchos lenguajes, pero **otros recursos no**, o se pierden con facilidad.
+- En lenguajes con excepciones, asegúrate de **devolver los recursos aunque se lance una excepción**.
+
+```js
+const fh = await fs.open(ruta, 'r');
+try {
+  return await procesar(fh);
+} finally {
+  await fh.close();          // ✅ se cierra aunque procesar() lance
+}
+```
+
+| Debilidad | CWE | CWE Top 25 |
+| --- | --- | --- |
+| Consumo de recursos sin control | [CWE-400](https://cwe.mitre.org/data/definitions/400.html) | #27 en 2021, #20 en 2019 |
+| No liberar un recurso tras su vida útil | [CWE-772](https://cwe.mitre.org/data/definitions/772.html) | #21 en 2019 |
+| Asignar recursos sin límites ni *throttling* | [CWE-770](https://cwe.mitre.org/data/definitions/770.html) | #40 en 2021, #39 en 2019 |
+| Bucle con condición de salida inalcanzable | [CWE-835](https://cwe.mitre.org/data/definitions/835.html) | #26 en 2019 |
+
+### 4. Bucles infinitos
+
+Problema obvio pero sorprendentemente común: **bucles cuya condición de salida el atacante puede impedir** → el programa se queda atascado y no hace su trabajo.
+
+```js
+// ❌ Si el atacante envía step = 0 (o negativo), el bucle no termina nunca
+for (let i = start; i < end; i += step) { /* ... */ }
+// ✅ Validar antes: step entero > 0 y un número máximo de iteraciones
+```
+
+### 5. Copias de seguridad y recuperación
+
+- Ten **copias de seguridad** de los datos importantes y un **proceso de recuperación fiable**: si el atacante consigue tumbar todo el sistema, minimizas la pérdida de datos y puedes **reiniciar el servicio en otro sitio** o de otra forma.
+- Ten **varias copias**, y guarda al menos algunas antiguas en **almacenamiento en frío** (*cold storage*): copias que **un ataque posterior no pueda modificar** (p. ej. almacenamiento inmutable de Azure Blob). Así, aunque el **ransomware** corrompa las copias recientes, seguirás teniendo datos utilizables.
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -1142,3 +1209,4 @@ assert(total >= 0, 'el total nunca puede ser negativo');
 - Logs: detalles al log, no al usuario. Registra logins (correctos y fallidos), posibles ataques, con fecha precisa, origen y categoría. Escapa los datos no confiables (log forging con `\n`), prefiere logs estructurados, centraliza, limita el acceso y nunca registres contraseñas (CWE-532).
 - El código de depuración olvidado en producción es fuente de vulnerabilidades: sepáralo para quitarlo fácil o, mejor, conviértelo en logs de nivel debug que se activan cuando hace falta.
 - `assert` es para invariantes internos, nunca para validar entrada no confiable (se puede desactivar y el atacante puede tumbar el proceso, CWE-617). Si falla, limita el impacto a la sesión del atacante. Muchas aserciones ayudan al fuzzing.
+- DoS: escalar y ser eficiente (nube, CDN, índices, sin N+1), recuperarse rápido (reinicios automáticos, modo solo lectura), liberar siempre los recursos (`finally`), evitar bucles cuya salida controla el atacante, y copias de seguridad, algunas inmutables en frío contra ransomware.
