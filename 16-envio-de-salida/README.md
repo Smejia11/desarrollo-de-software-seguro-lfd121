@@ -1171,6 +1171,42 @@ En 2023 dos problemas relacionados con cachés afectaron a ChatGPT:
 
 > Con Redis como caché (algo muy habitual con Node + BullMQ), usa **claves que incluyan el usuario** (`perfil:${userId}`), nunca solo la ruta, y configura la CDN para **no cachear** respuestas con `Authorization` o cookies de sesión.
 
+## Ataques de canal lateral (*side-channel*)
+
+A veces tu software envía **salida relevante para la seguridad que no tenías intención de enviar**.
+
+Un **ataque de canal lateral** obtiene información no autorizada **aprovechando cómo está implementado el software**, en lugar de romper un algoritmo o encontrar un defecto.
+
+| Tipo | Cómo funciona | Ejemplo |
+| --- | --- | --- |
+| **De tiempo** (*timing*) | Medir **cuánto tardan** distintos cálculos. Incluso **por red**: la estadística moderna compensa buena parte del ruido (*jitter*) | Comparar un token carácter a carácter (`===`) tarda más cuantos más caracteres aciertas → se adivina poco a poco. O el login que responde más rápido si el usuario no existe |
+| **De caché** | Vigilar los **accesos a la caché**, normalmente en un entorno físico **compartido** (como un servicio en la nube) | Spectre, Meltdown, Flush+Reload entre máquinas virtuales del mismo servidor |
+| **De consumo eléctrico** | Observar las **variaciones del consumo eléctrico** | Extraer la clave de una tarjeta inteligente midiendo su consumo |
+| **Remanencia de datos** | **Leer datos** después de que se creía que estaban **borrados** | Recuperar archivos de un disco "formateado" o de un volumen de nube reasignado |
+
+> Los **sistemas criptográficos** son blancos frecuentes, así que las librerías criptográficas deben estar **diseñadas especialmente** para resistirlos (se verá en Criptografía, parte 3).
+
+```js
+const crypto = require('node:crypto');
+// ❌ Se detiene en el primer carácter distinto → filtra información por el tiempo
+if (tokenRecibido === tokenEsperado) { /* ... */ }
+// ✅ Tiempo constante (los dos buffers deben tener la misma longitud)
+const a = Buffer.from(tokenRecibido), b = Buffer.from(tokenEsperado);
+if (a.length === b.length && crypto.timingSafeEqual(a, b)) { /* ... */ }
+```
+
+### Contramedidas y orientación práctica
+
+Fuera de la criptografía, contrarrestarlos **puede ser difícil**. En entornos de **alto riesgo**, lo mejor suele ser **eliminar o limitar los recursos compartidos**:
+
+- usar **hardware de un solo propósito**;
+- pagar **instancias de nube de un solo inquilino** (*single-tenant*, p. ej. Azure Dedicated Host);
+- impedir que el atacante **observe el consumo eléctrico**.
+
+Por suerte, salvo contra sistemas criptográficos, los ataques de canal lateral son **menos comunes hoy**. La mayoría de desarrolladores debe centrarse **primero en el resto de problemas del curso**, y solo después, en circunstancias **especializadas**, preocuparse por los canales laterales.
+
+> Los atacantes no se molestan en montar un ataque de canal lateral si el software está **lleno de vulnerabilidades más fáciles** como XSS o desbordamientos de búfer.
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -1198,3 +1234,4 @@ En 2023 dos problemas relacionados con cachés afectaron a ChatGPT:
 - Nunca dejes que el usuario controle la cadena de formato o la plantilla: en C (`printf(entrada)`, `%n`) permite leer y escribir memoria; en plantillas, ejecutar código (SSTI); en log4j (Log4Shell, `${jndi:ldap://...}`), RCE. El usuario aporta datos, no formatos. Locale para elegir entre plantillas confiables, ok.
 - Minimiza el feedback: sin versión antes del login, contraseñas ocultas (ojo opcional), "usuario o contraseña incorrectos", no revelar si un email o cuenta existe (registro, reset), detalles al log de auditoría y permisos claros (CWE-200).
 - Datos sensibles: no los caches (servidor, navegador, proxies, CDN). `Cache-Control: no-store, must-revalidate` (estándar; `no-cache` no basta). El 70 % de sitios sensibles fallaba en 2017 por usar métodos no estándar; ChatGPT 2023 filtró datos por un bug de Redis y robó cuentas por cacheo en la CDN.
+- Canales laterales (tiempo, caché, consumo, remanencia): filtran información por cómo se implementa el software. Importan sobre todo en criptografía (usa librerías que los resisten, `timingSafeEqual` para comparar secretos); en alto riesgo, no compartir recursos. Pero primero arregla lo básico (XSS, desbordamientos).
