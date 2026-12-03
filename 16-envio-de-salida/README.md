@@ -544,6 +544,42 @@ sequenceDiagram
 
 Se suelen usar para la **sesión** del usuario (por eso son un objetivo valioso para los atacantes).
 
+### Atributos de las cookies
+
+El servidor puede poner **atributos** a las cookies que envía, que determinan **cómo, cuándo y a dónde** se devuelven.
+
+| Atributo | Qué hace | Recomendación |
+| --- | --- | --- |
+| **Expiración** (`Expires` / `Max-Age`) | **Sin** expiración → la cookie caduca al **cerrar el navegador** (*cookie de sesión*). **Con** expiración → el navegador puede guardarla de forma **permanente** hasta que caduque (*cookie permanente*). El usuario puede borrarlas a mano, pero pocos lo hacen | Para sesiones, expiraciones cortas |
+| **`Secure`** | La cookie **solo se envía a servidores HTTPS**, nunca por HTTP | Ponla **siempre que sea práctico** |
+| **`HttpOnly`** | La cookie **no es visible para JavaScript** (`document.cookie`) → un XSS no puede leerla | Ponla **siempre que sea práctico** |
+| **`SameSite`** | Controla cuándo se envía la cookie en escenarios **entre sitios** (*cross-site*) | Al menos **`Lax`** siempre que sea práctico |
+
+**Valores de `SameSite`:**
+
+| Valor | Cuándo se envía la cookie |
+| --- | --- |
+| **`None`** | **Siempre** al servidor correspondiente, venga de donde venga la petición (exige `Secure`) |
+| **`Lax`** | En peticiones del **mismo sitio**, y además en peticiones **GET** de **navegación** iniciadas con un **clic en un enlace** desde otro sitio |
+| **`Strict`** | **Solo** en contexto propio (*first-party*): ninguna petición que venga de otro sitio la envía |
+
+Históricamente el valor por defecto era en la práctica **`None`**, pero los navegadores modernos usan **`Lax`** por defecto, porque contrarresta ciertos ataques (sobre todo el **CSRF**: otra web no puede hacer un `POST` a tu sitio con la sesión de la víctima).
+
+```js
+res.cookie('session', token, {
+  httpOnly: true,                 // JavaScript no puede leerla
+  secure: true,                   // solo por HTTPS
+  sameSite: 'lax',                // ('strict' si no necesitas que funcione al llegar desde enlaces externos)
+  maxAge: 30 * 60 * 1000,         // 30 minutos
+});
+```
+
+```http
+Set-Cookie: session=abc123; Max-Age=1800; Path=/; HttpOnly; Secure; SameSite=Lax
+```
+
+> En conjunto, estos atributos determinan cómo se manejan las cookies y con qué seguridad soportan las sesiones de usuario.
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -558,3 +594,4 @@ Se suelen usar para la **sesión** del usuario (por eso son un objetivo valioso 
 - Mínimo privilegio en la CSP: estricta en casi todas las páginas; si hace falta, permite sitios concretos (cuidado con la privacidad) o hashes de scripts en línea (mejor moverlos a archivos). `frame-ancestors 'none'` (o `'self'`) evita el clickjacking.
 - Otras cabeceras: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY/SAMEORIGIN` (obsoleta frente a `frame-ancestors`, útil para IE) y HSTS `max-age=31536000`. Nunca metas datos del usuario sin validar en cabeceras: un `\r\n` permite inyectar cabeceras (header splitting).
 - Cookies: datos que el servidor envía al navegador y que este devuelve en cada petición a ese servidor (con restricciones); suelen identificar la sesión.
+- Atributos de cookies: `Secure` (solo HTTPS), `HttpOnly` (invisible para JS) y `SameSite` al menos `Lax` (`Strict` si se puede); sin expiración = cookie de sesión.
