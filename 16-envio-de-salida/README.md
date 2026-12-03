@@ -528,6 +528,22 @@ if (!/^[a-zA-Z0-9_-]{1,32}$/.test(req.query.nombre)) return res.status(400).end(
 
 > Node moderno rechaza los caracteres `\r` y `\n` en valores de cabecera (lanza `ERR_INVALID_CHAR`), pero no te apoyes solo en eso: valida, y cuidado con las **redirecciones** (`res.redirect(req.query.next)`) que mezclan datos del usuario en la cabecera `Location`.
 
+## Cookies
+
+Un mecanismo importante del protocolo HTTP son las **cookies**: **pequeños fragmentos de datos** que el **servidor web envía al navegador**. A partir de ese momento, cada vez que el navegador contacta con ese servidor, **le devuelve el valor de la cookie** al servidor del que vino, con **ciertas restricciones**.
+
+```mermaid
+sequenceDiagram
+    participant N as Navegador
+    participant S as Servidor
+    N->>S: POST /login
+    S-->>N: Set-Cookie: session=abc123; HttpOnly; Secure; SameSite=Lax
+    N->>S: GET /perfil  (Cookie: session=abc123)
+    S-->>N: Perfil del usuario
+```
+
+Se suelen usar para la **sesión** del usuario (por eso son un objetivo valioso para los atacantes).
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -541,3 +557,4 @@ if (!/^[a-zA-Z0-9_-]{1,32}$/.test(req.query.nombre)) return res.status(400).end(
 - CSP: defensa en profundidad que limita el daño de un XSS. Envíala como cabecera HTTP (mejor que `<meta>`). `default-src 'self'` solo permite recursos del propio sitio y bloquea scripts/estilos en línea y `eval`, así que saca todo el JS y CSS a archivos aparte. Usa la CSP más restrictiva posible y relájala solo donde haga falta.
 - Mínimo privilegio en la CSP: estricta en casi todas las páginas; si hace falta, permite sitios concretos (cuidado con la privacidad) o hashes de scripts en línea (mejor moverlos a archivos). `frame-ancestors 'none'` (o `'self'`) evita el clickjacking.
 - Otras cabeceras: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY/SAMEORIGIN` (obsoleta frente a `frame-ancestors`, útil para IE) y HSTS `max-age=31536000`. Nunca metas datos del usuario sin validar en cabeceras: un `\r\n` permite inyectar cabeceras (header splitting).
+- Cookies: datos que el servidor envía al navegador y que este devuelve en cada petición a ese servidor (con restricciones); suelen identificar la sesión.
