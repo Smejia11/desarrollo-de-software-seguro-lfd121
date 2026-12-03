@@ -902,6 +902,52 @@ app.use((err, req, res, next) => {
 
 > En Node: no hagas `process.on('uncaughtException', () => {})` para "seguir como si nada". Tras un error no controlado el estado puede ser inconsistente: registra y deja que el orquestador (AKS) reinicie el proceso.
 
+### Constructores de tipo (Maybe, Option, Result)
+
+Algunos lenguajes usan **constructores de tipo** que distinguen los valores normales de los de error. Ejemplo clásico: el **`Maybe`** de Haskell:
+
+```haskell
+data Maybe a = Nothing | Just a
+```
+
+Un `Maybe` es **o `Nothing` o `Just` un valor**. Funciona como un retorno de error, pero el **sistema de tipos separa** los valores reales de los "no valores": **no puedes ignorar el error por accidente**, porque tienes que **extraer** el valor antes de usarlo.
+
+Varios lenguajes facilitan extraerlos o **propagarlos automáticamente**:
+
+| Lenguaje | Construcción |
+| --- | --- |
+| **Rust** | Operador **`?`** con `Result<T, E>` (si es error, retorna ese error) |
+| **Swift** | **Encadenamiento opcional** (*optional chaining*): `persona?.direccion?.calle` |
+
+```rust
+fn leer_config(ruta: &str) -> Result<Config, Error> {
+    let texto = fs::read_to_string(ruta)?;   // si falla, devuelve el error
+    let cfg = serde_json::from_str(&texto)?;
+    Ok(cfg)
+}
+```
+
+> Aun así puedes **ignorar intencionadamente** un error (p. ej. `unwrap_or_default()`, o descartar un `Nothing`). Ten cuidado si eso puede tener **impacto de seguridad**. El manejo de errores guiado por tipos evita los errores **accidentales**, pero ignorarlos **a propósito** sigue pudiendo crear vulnerabilidades.
+
+> En TypeScript, `strictNullChecks` da algo parecido: no puedes usar un `User | undefined` como `User` sin comprobarlo antes.
+
+### Retornos de varios valores
+
+Algunos lenguajes devuelven **varios valores** y uno de ellos es el error. El ejemplo típico es **Go**:
+
+```go
+f, err := os.Open("datos.txt")
+if err != nil {
+    return err          // si se olvida este if, se usa un f inválido
+}
+defer f.Close()
+```
+
+- **Ventaja:** evita sobrecargar un único valor con el significado de error (como `-1` o `NULL`).
+- **Riesgo:** igual que con los códigos de retorno, **puedes olvidarte de comprobar** el valor de error.
+
+Más información: *Error handling and Go* (The Go Blog, Andrew Gerrand, 2011).
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -927,3 +973,4 @@ app.use((err, req, res, next) => {
 - Manejo de errores: un fallo aquí puede anular la seguridad en silencio. "goto fail" de Apple (CVE-2014-1266): un `goto` duplicado sin llaves saltaba la verificación de firmas y devolvía éxito. Usa llaves, falla por defecto y escribe pruebas negativas.
 - Códigos de retorno: fáciles de olvidar, cada función usa un valor distinto, se mezclan con la lógica. Prefiere excepciones; en C, manejo de errores al final de la función (estilo kernel Linux). Comprueba siempre los retornos: los RNG de IoT ignoraban errores → claves predecibles en ~35.000 millones de dispositivos.
 - Excepciones: en el nivel superior, captura todo, registra sin datos sensibles, libera recursos y responde "hubo un problema"; en el resto, captura solo lo que sabes manejar y relanza lo demás. El atacante puede provocar excepciones a propósito.
+- Maybe/Option/Result (Haskell, Rust `?`, Swift `?.`): el tipo obliga a tratar el error antes de usar el valor; aún se puede ignorar a propósito. Go devuelve `(valor, err)`: evita valores especiales, pero hay que acordarse de mirar `err`.
