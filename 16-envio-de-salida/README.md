@@ -151,9 +151,61 @@ Entender cómo ocurren facilita **no crear las condiciones** para que funcionen.
 | CWE Top 25 | **#2** en 2019 y en 2021 |
 | CWE | [CWE-79](https://cwe.mitre.org/data/definitions/79.html): neutralización incorrecta de la entrada durante la generación de páginas web |
 
+## Contrarrestar el XSS: escapar la salida
+
+La forma estándar de contrarrestar el XSS es **escapar toda la salida que pueda venir de un atacante** y que no esté expresamente aprobada. Bien hecho, **neutraliza el ataque por completo** y es muy flexible.
+
+Para datos no confiables dentro de HTML, aplica los **escapes HTML estándar** salvo que tengas una buena razón para no hacerlo:
+
+| Original | HTML escapado |
+| --- | --- |
+| `&` | `&amp;` |
+| `<` | `&lt;` |
+| `>` | `&gt;` |
+| `"` | `&quot;` |
+| `'` | `&#39;` o `&apos;` |
+
+```html
+<!-- Entrada:  <script>alert(1)</script>  -->
+<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>   <!-- se muestra como texto, no se ejecuta -->
+```
+
+- Como en la validación de entrada, en general lo mejor es una **lista blanca** y escapar el resto. Pero a veces los escapes necesarios son una **lista bien definida** que puedes aplicar directamente, como aquí para HTML.
+- Técnicamente hay casos en que no hace falta escapar todo, pero en HTML suele ser **más simple y rápido aplicarlos siempre**, salvo que necesites permitir algo concreto.
+- **Ojo:** estos escapes son **solo para HTML**. No bastan para otros formatos o contextos, como **URLs incrustadas**, atributos de eventos (`onclick`), JavaScript, CSS o **cabeceras HTTP**: cada contexto necesita su propio escape.
+
+### El problema: hay que ser perfecto
+
+Si escapas bien el **99,9 %** de las veces y generas salida en **1.000 sitios**, tu programa es **vulnerable**. Da igual que seas un genio: los genios también se equivocan. Y aunque el software fuera perfecto al principio, **un cambio posterior** puede introducir fácilmente la vulnerabilidad. Hace falta algo mejor que "nunca cometas un error fácil de cometer", sobre todo cuando pasa una y otra vez.
+
+### La mejor solución: frameworks que escapan automáticamente
+
+Elige un **framework o librería que escape el HTML automáticamente** (***auto-escaping***). El escape se hace sin que tengas que pensar en él cada vez. Normalmente se hace con un **sistema de plantillas**: la **plantilla constante** (confiable) pasa sin escapar y los **datos** (no confiables) **se escapan por defecto**.
+
+| Framework / librería | Cómo escapa |
+| --- | --- |
+| **React** | Escapa por defecto cualquier valor incrustado en **JSX** antes de renderizar |
+| **Ruby on Rails** | Escapa por defecto los valores HTML en sus plantillas **ERB** |
+| **Flask + Jinja** (Python) | **Jinja** escapa automáticamente los datos en plantillas HTML |
+
+No es una lista completa: el *auto-escaping* es muy común. **Elige solo frameworks y librerías de salida que escapen HTML por defecto**; hay muchos buenos.
+
+En el ecosistema Node:
+
+| Herramienta | Escapa por defecto | Cómo saltarse el escape (¡peligro!) |
+| --- | --- | --- |
+| **React** (JSX) | `{valor}` ✅ | `dangerouslySetInnerHTML` |
+| **EJS** | `<%= valor %>` ✅ | `<%- valor %>` |
+| **Pug** | `#{valor}` ✅ | `!{valor}` |
+| **Handlebars** | `{{valor}}` ✅ | `{{{valor}}}` |
+| DOM en el navegador | `el.textContent = valor` ✅ | `el.innerHTML = valor` |
+
+> Las "puertas traseras" para insertar HTML sin escapar son exactamente donde reaparece el XSS: si de verdad necesitas HTML del usuario, **sanéalo** con una librería como DOMPurify.
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
 - Muestra lo mínimo al usuario no confiable: sin versión antes del login, sin decir por qué falló el login, contraseñas ocultas, sin comentarios en el código enviado.
 - Protégete de clientes lentos (timeouts, libera locks antes de responder), respeta que GET/HEAD no cambian nada, y declara siempre el tipo MIME y el charset (UTF-8).
 - XSS (CWE-79, #2 del Top 25): datos del atacante mezclados sin escapar en la salida que el navegador ejecuta. Se ataca al navegador, pero la culpa es de quien genera la página. Tres tipos: persistente (BD), reflejado (URL → respuesta) y basado en DOM (el propio JS del cliente).
+- Contra el XSS: escapa la salida no confiable (`& < > " '` → entidades HTML), con el escape adecuado a cada contexto (HTML, URL, JS, cabeceras). Como hay que acertar siempre, usa frameworks con auto-escaping (React, EJS `<%= %>`, Jinja, ERB) y evita sus salidas sin escapar (`dangerouslySetInnerHTML`, `<%- %>`, `innerHTML`).
