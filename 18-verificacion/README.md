@@ -104,9 +104,50 @@ rules: {
 - Algunas herramientas son **de código abierto (OSS)** y otras **propietarias**.
 - Algunas propietarias son **caras**, pero si las usas para desarrollar **OSS**, muchas herramientas o servicios son **gratis** o tienen **grandes descuentos** (p. ej. CodeQL y Dependabot son gratis en repos públicos de GitHub).
 
+## Revisión humana del código
+
+Las personas pueden ser **increíbles encontrando defectos**. Es una de las grandes ventajas potenciales del **software de código abierto**: como cualquiera puede revisar el código, existe una posible **revisión masiva entre pares**.
+
+Pero las personas tienen sus límites:
+- su tiempo es **caro**;
+- **se aburren**;
+- tienen **días malos** en los que rinden menos (se les escapan cosas);
+- **no todas son igual de eficaces**.
+
+Está muy bien que haya personas revisando código, pero conviene **apoyarlas con herramientas** que encuentren lo que a ellas se les puede escapar.
+
+> La revisión humana es potente y **entiende el contexto**, pero es limitada. Las herramientas reducen lo que se escapa y apoyan al revisor cuando falta atención o tiempo.
+
+### Que las personas revisen lo que las herramientas no ven
+
+Si puedes conseguir revisión humana, **hazlo**, pero orienta a los revisores hacia lo que **las herramientas hacen mal**. Sobre todo:
+
+- Revisar los **puntos de entrada** (la **superficie de ataque**) que cruzan una **frontera de confianza**, para asegurar que **cada petición o está autorizada o se rechaza**.
+- Decidir si una petición está autorizada **no se le da bien a la mayoría de herramientas**: **les falta información** (las reglas de negocio) para decidirlo.
+- Si ese análisis es **demasiado difícil para una persona**, **algo está mal en el software**: debería ser relativamente fácil responderlo en cada punto de entrada.
+
+```js
+// Lo que un revisor humano debe comprobar en cada ruta: ¿quién puede hacer esto?
+router.delete('/pedidos/:id', autenticar, async (req, res) => {
+  const pedido = await Pedido.findOne({ _id: req.params.id, userId: req.user.id }); // ← ¿filtra por dueño?
+  if (!pedido) return res.status(404).end();
+  // ...
+});
+// Un SAST no sabe que "un usuario solo puede borrar SUS pedidos"; una persona sí.
+```
+
+### Diseñar para aliviar la carga humana
+
+- Si hay problemas que las herramientas **no detectan bien**, lo mejor suele ser **cambiar el diseño para que no puedan ocurrir**: p. ej. elegir un **lenguaje con seguridad de memoria**, o diseñar un componente que **solo permita peticiones seguras** (como un middleware de autorización común para todas las rutas).
+- Si eso no funciona, intenta **encontrar o desarrollar una herramienta** que lo detecte.
+- Siempre habrá cosas para las que **ninguna herramienta funcione bien**. Si nada más sirve, aplica la herramienta más potente de todas: **las personas**. Pero su tiempo es limitado: **no dependas solo** de la revisión humana.
+
+> Un proceso de **revisión humana de los cambios de código y configuración** (para minimizar la posibilidad de introducir código o configuración maliciosos en el *pipeline*) forma parte de **A08:2021 (Software and Data Integrity Failures)** del OWASP Top 10. La revisión humana también ayuda contra el **control de acceso roto** (A05:2017 y **A01:2021**).
+
 ## Ideas clave
 
 - Verificar la seguridad combina análisis estático (sin ejecutar: SAST) y dinámico (ejecutando: fuzzing, escáneres web), conociendo los límites de cada herramienta.
 - Estático = sin ejecutar (SAST, revisión de código, linters); dinámico = ejecutando con entradas y comprobando (pruebas, fuzzing, DAST); híbrido = ambos.
 - Ningún detector es perfecto: TP, FP (alerta falsa, tipo I), TN y FN (defecto que se escapa, tipo II). Menos falsos positivos suele implicar más falsos negativos. Que una herramienta no encuentre nada no prueba que el código sea seguro.
 - Proyecto existente: herramientas poco sensibles al principio y ir subiendo (no detectes más de lo que puedes arreglar); proyecto nuevo: muy sensibles desde el día uno. Ponlas al menos en el CI. Muchas herramientas son gratis para proyectos OSS.
+- Revisión humana: potente y con contexto, pero cara y falible. Úsala donde fallan las herramientas: autorización en cada punto de entrada. Mejor aún, diseña para que el problema no pueda ocurrir; no dependas solo de personas.
