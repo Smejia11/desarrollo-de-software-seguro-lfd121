@@ -33,7 +33,42 @@ flowchart LR
     D --> D3["Escáneres web (DAST)"]
 ```
 
+## Límites de las herramientas: falsos positivos y falsos negativos
+
+Hay una larga historia de usar **detectores** para identificar situaciones graves, muchas sin relación con el software. Un **detector de humo**, por ejemplo, intenta detectar el humo de un incendio peligroso. Por desgracia, **ningún detector es perfecto**.
+
+En seguridad usamos herramientas que intentan encontrar y reportar ciertos tipos de vulnerabilidades. Lo ideal sería que siempre reportaran **exactamente** lo que queremos y nada más; en la práctica, **casi nunca pasa**.
+
+Una herramienta puede reportar algo o no, y ese reporte (o su ausencia) puede ser correcto o no. De ahí salen **cuatro posibilidades clásicas**:
+
+| | **Reporte correcto** | **Reporte incorrecto** |
+| --- | --- | --- |
+| **Reporta un defecto** | **Verdadero positivo (TP)**: reportó correctamente un defecto real | **Falso positivo (FP)**: reportó un "defecto" que **no lo es** (*error de tipo I*) |
+| **No reporta** | **Verdadero negativo (TN)**: correctamente no reportó nada porque no había defecto | **Falso negativo (FN)**: **no reportó un defecto que sí existe** (*error de tipo II*) |
+
+Con el detector de humo:
+- **TP**: suena y hay fuego. ✅
+- **FP**: suena porque se quemó la tostada. Molesto, pero inofensivo.
+- **TN**: no suena y no hay fuego. ✅
+- **FN**: **no suena y hay fuego**. Peligroso.
+
+### El equilibrio entre ambos
+
+Suele haber un **compromiso** entre falsos positivos y falsos negativos:
+
+- Una herramienta se puede diseñar o configurar para **reducir los falsos positivos** (menos reportes incorrectos), pero esa **menor sensibilidad** suele traer **más falsos negativos** (defectos que se escapan).
+- Y al revés: muy sensible → encuentra más, pero con mucho **ruido** (y el equipo acaba ignorando las alertas).
+
+```mermaid
+flowchart LR
+    A["Más sensible"] -->|"menos FN<br/>más FP (ruido)"| B["Equilibrio"]
+    C["Menos sensible"] -->|"menos FP<br/>más FN (se escapan defectos)"| B
+```
+
+> Ninguna herramienta encuentra **todo**: que una herramienta no reporte nada **no demuestra** que el código sea seguro. Más detalles: NIST, *SATE V Report: Ten Years of Static Analysis Tool Expositions* (2018).
+
 ## Ideas clave
 
 - Verificar la seguridad combina análisis estático (sin ejecutar: SAST) y dinámico (ejecutando: fuzzing, escáneres web), conociendo los límites de cada herramienta.
 - Estático = sin ejecutar (SAST, revisión de código, linters); dinámico = ejecutando con entradas y comprobando (pruebas, fuzzing, DAST); híbrido = ambos.
+- Ningún detector es perfecto: TP, FP (alerta falsa, tipo I), TN y FN (defecto que se escapa, tipo II). Menos falsos positivos suele implicar más falsos negativos. Que una herramienta no encuentre nada no prueba que el código sea seguro.
