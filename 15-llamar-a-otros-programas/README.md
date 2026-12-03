@@ -737,6 +737,39 @@ flowchart LR
 
 > Seguimiento de enlaces: [CWE-59](https://cwe.mitre.org/data/definitions/59.html) (*Improper Link Resolution Before File Access*), #31 del CWE Top 25 de 2021.
 
+## Llamar solo a APIs pensadas para programas
+
+Al programar, **llama solo a interfaces (APIs) pensadas para que las usen programas**.
+
+- Un programa puede invocar casi cualquier otro, incluidos los diseñados para **personas**, pero suele ser **mala idea** usarlos como lo haría un humano.
+- Las interfaces para humanos son **ricas en funciones a propósito** y difíciles de controlar del todo:
+  - pueden incluir **códigos de escape** que un atacante podría aprovechar;
+  - pueden **adivinar los valores por defecto "más probables"**, que quizá no son los que esperas y podrían explotarse.
+- Siempre que puedas, busca **parámetros más seguros** o una **API o herramienta pensada para programas**.
+
+| ❌ Interfaz para humanos | ✅ Interfaz para programas |
+| --- | --- |
+| Parsear la salida de `ls -l` | `fs.readdir()` / `fs.stat()` |
+| Lanzar `git log` y leer el texto formateado | `git log --format=...` / `--porcelain`, o una librería de git |
+| Automatizar el `mysql` interactivo | El driver de la base de datos con consultas parametrizadas |
+| *Scraping* de una web | Su API REST/JSON |
+
+**El principio también funciona al revés:** si desarrollas una aplicación con interfaz interactiva, ofrece también una **forma directa para que la usen programas** (una API). Así es mucho más fácil integrarla en un sistema mayor.
+
+### Comprobar siempre los errores
+
+Cuando tu programa reciba información, **comprueba siempre las condiciones de error** (directamente o mediante excepciones). Si una petición con datos no confiables **falla**, tu programa **no debe seguir como si hubiera funcionado**. El manejo de errores es el siguiente tema.
+
+```js
+// ❌ Ignora el error y sigue como si nada
+execFile('convert', [entrada, salida], () => res.send('OK'));
+// ✅ Si falla, no continuar
+execFile('convert', [entrada, salida], (err) => {
+  if (err) return res.status(422).json({ error: 'No se pudo procesar el archivo' });
+  res.send('OK');
+});
+```
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -758,3 +791,4 @@ flowchart LR
 - Windows: rutas que cambian según la API (`\\.\`, `C:`, UNC), separadores `\` y `/`, y nombres reservados (`CON`, `NUL`, `COM1`, `LPT1`…, también con extensión y otros creados por drivers) que apuntan a dispositivos. No acabes nombres en espacio o punto.
 - Unix: un nombre de archivo es cualquier secuencia de bytes sin `\0` ni `/`: puede tener espacios, saltos de línea, *escapes*, bytes no UTF-8 o empezar por `-`. Usa `./*.pdf` en vez de `*.pdf`, y neutraliza los caracteres de control al mostrar o guardar rutas.
 - Abre archivos sin TOCTOU (abrir directamente, `O_EXCL`/`wx`, APIs de temporales). Prepárate para enlaces duros y symlinks: no asumas que lo de un directorio es de su dueño, suelta privilegios, usa `O_NOFOLLOW`, bit sticky y `protected_symlinks`. VestaCP (CVE-2021-30463, CWE-59): un symlink en el home del usuario le dio el secreto del admin.
+- Llama a APIs pensadas para programas, no a interfaces para humanos (tienen escapes y valores por defecto "adivinados"); y si haces una app interactiva, ofrece también una API. Comprueba siempre los errores: si algo falla con datos no confiables, no sigas como si hubiera funcionado.
