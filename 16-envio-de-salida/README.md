@@ -796,4 +796,4 @@ res.redirect(u.href);
 - HTTP no tiene estado; las cookies permiten implementar sesiones de login (el periodo entre iniciar y cerrar sesión).
 - Sesiones seguras: session id de ≥128 bits de un CSPRNG (no `Math.random()`), por HTTPS con `Secure` y `HttpOnly`; id nuevo en cada login (contra session fixation, CWE-384); logout que invalide en el servidor y borre la cookie; expiración por inactividad.
 - CSRF: otra web hace que el navegador del usuario envíe una petición a tu sitio con su sesión, y el servidor la cree intencionada. Es lo contrario del XSS: XSS engaña al cliente, CSRF engaña al servidor.
-- Redirección abierta (CWE-601): redirigir a una URL que da el usuario facilita el phishing. Evítalo; si no, mapea ids a destinos propios, permite solo rutas locales (sin `//` ni `\\`) o usa una lista blanca de hosts. Cuidado también con los forwards internos.
+- Redirección abierta (CWE-601): redirigir a una URL que da el usuario facilita el phishing. Evítalo; si no, mapea ids a destinos propios, permite solo rutas locales (sin `//` ni `\`) o usa una lista blanca de hosts. Cuidado también con los forwards internos.
