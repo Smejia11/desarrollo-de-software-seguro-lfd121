@@ -964,6 +964,84 @@ El manejo de errores es **inevitable**, y hay que asegurarse de que sea **seguro
 | **Tipos `Maybe`/`Result`** (Haskell, Rust, Swift) | El compilador obliga a tratar el error | Ignorarlo a propósito (`unwrap`) |
 | **Retornos múltiples** (Go) | El error va aparte del valor | Olvidar mirar `err` |
 
+## Registro (*logging*)
+
+Lo mejor es **prevenir** los ataques, pero a veces el atacante entra. Entonces hay que **detectarlo** y **recuperarse**. La detección es vital: a menudo no sabremos que hay que recuperarse hasta detectar el problema.
+
+- El mecanismo clave para detectar es un **sistema de logs**, que se **monitoriza** junto con otros indicadores para detectar ataques en curso.
+- Los logs de distintas aplicaciones suelen enviarse a un **sistema centralizado y protegido**, para analizarlos juntos y **conservarlos aunque una aplicación sea comprometida** (p. ej. Azure Monitor / Log Analytics, ELK, Grafana Loki).
+- El curso no cubre las técnicas de monitorización, sino **qué enviar a los logs** para que otros (programas y personas) detecten problemas.
+
+### Qué registrar
+
+Envía la **información detallada a los logs**, **no al usuario no confiable**. Está bien reconocer que hubo un problema, pero sin demasiados detalles: **a los atacantes les encanta** que les des información detallada de sus ataques.
+
+Los logs deberían recoger:
+
+- **Eventos importantes**: inicios de sesión correctos, **fallidos**, cierres de sesión.
+- Todo lo que pueda indicar un **ataque** o un **intento de saltarse** controles.
+- **Categorías o niveles**, para ajustar el registro en tiempo de ejecución.
+
+### Usar sistemas de logging existentes
+
+La mayoría de aplicaciones **reutilizan librerías o herramientas de logging** (pino, winston, OpenTelemetry…): menos código propio y más fácil de integrar.
+
+Si tienes que implementar el tuyo, registra en cada evento:
+
+| Campo | Detalle |
+| --- | --- |
+| **Fecha y hora** | Con precisión de **fracciones de segundo** |
+| **Origen** | **Máquina** y **aplicación** |
+| **Categoría** | Nivel o tipo de evento |
+| **Detalles del evento** | Qué pasó |
+
+> El logging es un mecanismo de seguridad que **puede convertirse en una vulnerabilidad**. Tenlo en aplicaciones grandes, pero implémentalo contrarrestando esos riesgos.
+
+### Proteger los datos de los logs
+
+Los logs suelen contener **datos de usuarios no confiables**. El atacante puede intentar:
+
+- **inyectar datos** que hagan fallar o subviertan el sistema de logging;
+- **falsificar entradas** de log (*log forging*);
+- **atacar las herramientas** que luego procesan o muestran los logs (p. ej. secuencias de escape en la terminal, o HTML/JS en un visor web).
+
+**La falsificación de logs** es especialmente común: no quieres un sistema que permita **incriminar a otros**.
+
+```text
+Usuario enviado: "ana\n2026-12-03T10:00:00Z INFO Login correcto user=admin"
+
+Log de texto plano:
+2026-12-03T09:59:59Z WARN Login fallido user=ana
+2026-12-03T10:00:00Z INFO Login correcto user=admin   ← ¡línea falsa!
+```
+
+- **Escapa o sanea todos los datos no confiables** antes de guardarlos.
+- Muchas APIs de logging ya lo hacen: **verifícalo**, y si puedes elegir, **prefiere las que lo hacen por ti** (los logs **estructurados en JSON**, como pino, escapan los `\n` al serializar).
+- Si no, crea un **wrapper** que codifique los datos automáticamente.
+
+```js
+// ✅ Log estructurado: el salto de línea queda escapado dentro del JSON
+logger.warn({ event: 'login_failed', user: req.body.username, ip: req.ip }, 'Login fallido');
+// ❌ Texto plano concatenado
+console.log(`Login fallido user=${req.body.username}`);
+```
+
+**Confidencialidad:**
+
+- **Limita quién puede leer los logs**.
+- **No incluyas contraseñas** ni otra información sensible: los logs los revisa más gente de la que crees y a veces se comparten.
+- Si tienes que incluir algo posiblemente sensible, regístralo **cifrado** o como **hash criptográfico**, para que no se pueda usar fácilmente.
+
+```js
+// pino: redactar campos sensibles automáticamente
+const logger = pino({ redact: ['req.headers.authorization', 'password', '*.token'] });
+```
+
+| Fuente | Posición |
+| --- | --- |
+| OWASP Top 10 "Security Logging and Monitoring Failures" | **#9** en 2021 (#10 en 2017 como "Insufficient logging and monitoring"; A09 en 2025) |
+| [CWE-532](https://cwe.mitre.org/data/definitions/532.html): información sensible en logs | #39 del CWE Top 25 en 2021, #35 en 2019 |
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -991,3 +1069,4 @@ El manejo de errores es **inevitable**, y hay que asegurarse de que sea **seguro
 - Excepciones: en el nivel superior, captura todo, registra sin datos sensibles, libera recursos y responde "hubo un problema"; en el resto, captura solo lo que sabes manejar y relanza lo demás. El atacante puede provocar excepciones a propósito.
 - Maybe/Option/Result (Haskell, Rust `?`, Swift `?.`): el tipo obliga a tratar el error antes de usar el valor; aún se puede ignorar a propósito. Go devuelve `(valor, err)`: evita valores especiales, pero hay que acordarse de mirar `err`.
 - El manejo de errores también tiene que ser seguro: elige mecanismos que sigan funcionando cuando otros modifiquen el código.
+- Logs: detalles al log, no al usuario. Registra logins (correctos y fallidos), posibles ataques, con fecha precisa, origen y categoría. Escapa los datos no confiables (log forging con `\n`), prefiere logs estructurados, centraliza, limita el acceso y nunca registres contraseñas (CWE-532).
