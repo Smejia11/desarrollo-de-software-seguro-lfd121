@@ -53,6 +53,7 @@ El curso se organiza en tres partes:
 15. [Llamar a otros programas](15-llamar-a-otros-programas/README.md) — inyección SQL y de comandos, rutas seguras, errores, logs y DoS
 16. [Envío de salida](16-envio-de-salida/README.md) — XSS, cabeceras HTTP de endurecimiento y formato seguro
 17. [Parte 3: Verificación y temas especializados](17-parte-3-verificacion-y-temas-especializados/README.md) — objetivos: SAST, SCA, fuzzing, STRIDE, despliegue, métodos formales
+18. [Verificación](18-verificacion/README.md) — límites de las herramientas, análisis estático y dinámico, SAST, fuzzers, escáneres web
 
 ## Progreso
 
@@ -75,6 +76,7 @@ El curso se organiza en tres partes:
 | Llamar a otros programas | Completado |
 | Envío de salida | Completado |
 | Parte 3: introducción | Completado |
+| Verificación | En curso |
 | Parte 1 — Requisitos, diseño y reutilización | Pendiente |
 | Parte 2 — Implementación | Pendiente |
 | Parte 3 — Verificación y temas especializados | Pendiente |
