@@ -608,6 +608,74 @@ Las cookies son importantes en parte porque se usan a menudo para implementar **
 - El protocolo original de la web (**HTTP**) **no tenía forma de implementar sesiones**: cada petición es independiente (*stateless*).
 - Las cookies ofrecen un **mecanismo simple** para soportarlas: tras el login, el servidor envía una cookie con un **identificador de sesión**, y el navegador la devuelve en cada petición para que el servidor sepa quién es.
 
+### Implementar sesiones de login de forma segura
+
+Lo habitual en la web: un **formulario de login**. Si el login es correcto, el servidor envía un **identificador de sesión** (*session id*) en una cookie: simplemente un **número aleatorio grande que nadie más puede adivinar**. Desde entonces, el navegador envía esa cookie en cada petición; el servidor **comprueba el session id**, busca el **usuario** asociado y le permite hacer lo que esté **autorizado** a hacer.
+
+Los **frameworks** suelen gestionar las sesiones por ti, pero **verifica que la implementación sea segura**. Lo que hay que comprobar (y, si el framework no lo hace solo, añadir):
+
+**1. Identificadores de sesión impredecibles**
+
+Si el atacante consigue el session id, actúa **con los mismos privilegios** que el usuario. Por eso:
+
+- Al menos **128 bits de datos aleatorios**.
+- Generado con un **generador de números pseudoaleatorios criptográficamente seguro (CSPRNG)**. Nada adivinable: ni "el último id + 1" ni las llamadas normales a `random()` (`Math.random()` en JS **no** sirve).
+- **Cifrar** el session id entre servidor y navegador: atributo **`Secure`** y comunicación **siempre por HTTPS (TLS)**.
+
+```js
+const crypto = require('node:crypto');
+const sessionId = crypto.randomBytes(32).toString('base64url');   // 256 bits, CSPRNG ✅
+// ❌ Math.random().toString(36)  → predecible
+```
+
+**2. Atributos seguros en la cookie**
+
+- **`HttpOnly`** siempre que sea práctico (JavaScript no puede leerla).
+- Considera usar **cookies de sesión** (sin expiración) para la información de login.
+- Si usas **cookies permanentes**, limita su vida a **pocos días**: se guardan **en disco** y un atacante podría acceder a ellas.
+
+**3. Login y logout que funcionen bien**
+
+- **Cada login correcto debe generar un session id NUEVO**. Nunca reutilizar valores de sesión, aunque el usuario ya tuviera una sesión activa. Si no, la app puede ser vulnerable a **fijación de sesión** (*session fixation*): el atacante le "planta" a la víctima un session id que él conoce; la víctima inicia sesión con él, y el atacante queda dentro con esa misma sesión.
+- **El logout debe funcionar de verdad**:
+  - **invalidar** el session id **en el servidor** (quitarlo del almacén de sesiones activas);
+  - pedir al navegador que **borre** la cookie de sesión o su valor.
+- Los usuarios esperan que cerrar sesión **reduzca el riesgo**, pero incluso grandes sitios, a veces, no cerraban de verdad la sesión.
+
+```js
+// express-session
+app.post('/login', async (req, res, next) => {
+  const user = await autenticar(req.body);
+  if (!user) return res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
+  req.session.regenerate((err) => {           // ✅ id NUEVO en cada login (anti session fixation)
+    if (err) return next(err);
+    req.session.userId = user.id;
+    res.json({ ok: true });
+  });
+});
+
+app.post('/logout', (req, res, next) => {
+  req.session.destroy((err) => {              // ✅ invalida en el servidor
+    if (err) return next(err);
+    res.clearCookie('connect.sid');           // ✅ borra la cookie en el navegador
+    res.json({ ok: true });
+  });
+});
+```
+
+**4. Expiración automática de las sesiones**
+
+Cierra automáticamente las sesiones **inactivas**:
+
+- **Sin expiración** (cookie de sesión): la sesión termina al cerrar el navegador.
+- **Con expiración explícita**: los usuarios inactivos se desconectan solos (p. ej. `rolling: true` + `maxAge` en express-session renueva la expiración con cada actividad).
+
+La mayoría de frameworks lo permiten configurar fácilmente.
+
+> Un manejo fiable de las sesiones (**creación, renovación, logout y expiración**) es esencial para proteger las cuentas y evitar ataques basados en sesiones.
+
+> Fijación de sesión: [CWE-384](https://cwe.mitre.org/data/definitions/384.html), #37 del CWE Top 25 de 2019.
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -625,3 +693,4 @@ Las cookies son importantes en parte porque se usan a menudo para implementar **
 - Atributos de cookies: `Secure` (solo HTTPS), `HttpOnly` (invisible para JS) y `SameSite` al menos `Lax` (`Strict` si se puede); sin expiración = cookie de sesión.
 - Cookies de rastreo: con `SameSite=None` y expiración larga permiten seguir al usuario entre sitios (imágenes de terceros); son un problema de privacidad regulado por leyes de consentimiento. Las cookies de sesión, en cambio, ayudan a la seguridad.
 - HTTP no tiene estado; las cookies permiten implementar sesiones de login (el periodo entre iniciar y cerrar sesión).
+- Sesiones seguras: session id de ≥128 bits de un CSPRNG (no `Math.random()`), por HTTPS con `Secure` y `HttpOnly`; id nuevo en cada login (contra session fixation, CWE-384); logout que invalide en el servidor y borre la cookie; expiración por inactividad.
