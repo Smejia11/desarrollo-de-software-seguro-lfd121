@@ -580,6 +580,26 @@ Set-Cookie: session=abc123; Max-Age=1800; Path=/; HttpOnly; Secure; SameSite=Lax
 
 > En conjunto, estos atributos determinan cómo se manejan las cookies y con qué seguridad soportan las sesiones de usuario.
 
+### Cookies y privacidad: cookies de rastreo
+
+Las cookies **no son maliciosas por sí mismas**, pero en algunos casos pueden **revelar quién hace la petición**: un posible **problema de privacidad**.
+
+- Sobre todo las que tienen **`SameSite=None`**: si alguien provoca peticiones con esa cookie desde **muchos sitios web** (p. ej. incrustando **imágenes de terceros**, píxeles, botones "Me gusta"…), la cookie permite **rastrear las acciones del usuario a través de varios sitios**.
+- A la cookie pensada para rastrear usuarios entre sitios se le llama **cookie de rastreo** (*tracking cookie*).
+- Es aún peor si tiene una **expiración larga**: **persiste** aunque se cierre el navegador.
+- Han preocupado a los **reguladores** de muchos países por su impacto en la privacidad, y se han aprobado varias **leyes sobre cookies y consentimiento** (p. ej. la directiva ePrivacy y el **RGPD** en Europa → los avisos de consentimiento de cookies).
+
+```mermaid
+flowchart LR
+    T["tracker.com<br/>cookie id=123; SameSite=None"]
+    A["sitio-a.com<br/>(img de tracker.com)"] -->|"cookie id=123"| T
+    B["sitio-b.com<br/>(img de tracker.com)"] -->|"cookie id=123"| T
+    C["sitio-c.com<br/>(img de tracker.com)"] -->|"cookie id=123"| T
+    T --> P["Perfil: el usuario 123<br/>visitó A, B y C"]
+```
+
+> Las cookies de rastreo plantean problemas de **privacidad**, pero otras cookies **refuerzan la seguridad**, sobre todo las que se usan para las **sesiones de login**.
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -595,3 +615,4 @@ Set-Cookie: session=abc123; Max-Age=1800; Path=/; HttpOnly; Secure; SameSite=Lax
 - Otras cabeceras: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY/SAMEORIGIN` (obsoleta frente a `frame-ancestors`, útil para IE) y HSTS `max-age=31536000`. Nunca metas datos del usuario sin validar en cabeceras: un `\r\n` permite inyectar cabeceras (header splitting).
 - Cookies: datos que el servidor envía al navegador y que este devuelve en cada petición a ese servidor (con restricciones); suelen identificar la sesión.
 - Atributos de cookies: `Secure` (solo HTTPS), `HttpOnly` (invisible para JS) y `SameSite` al menos `Lax` (`Strict` si se puede); sin expiración = cookie de sesión.
+- Cookies de rastreo: con `SameSite=None` y expiración larga permiten seguir al usuario entre sitios (imágenes de terceros); son un problema de privacidad regulado por leyes de consentimiento. Las cookies de sesión, en cambio, ayudan a la seguridad.
