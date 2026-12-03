@@ -1042,6 +1042,34 @@ const logger = pino({ redact: ['req.headers.authorization', 'password', '*.token
 | OWASP Top 10 "Security Logging and Monitoring Failures" | **#9** en 2021 (#10 en 2017 como "Insufficient logging and monitoring"; A09 en 2025) |
 | [CWE-532](https://cwe.mitre.org/data/definitions/532.html): información sensible en logs | #39 del CWE Top 25 en 2021, #35 en 2019 |
 
+## Código de depuración y aserciones
+
+A veces las vulnerabilidades vienen del **código de depuración** y de **aserciones**.
+
+- Los desarrolladores añaden código solo para **ver qué pasa**: `print`/`console.log` temporales al depurar, código para **facilitar las pruebas** o para entender el sistema.
+- Eso está bien, pero hay un **riesgo real de dejarlo activo en producción**. El código de depuración tiene muchas más probabilidades de **introducir defectos y vulnerabilidades**, porque **nunca se pensó para el software publicado** (p. ej. una ruta `/debug` que vuelca `process.env`, o un "modo admin" para pruebas).
+
+**Si añades código de depuración, sepáralo para que sea fácil quitarlo automáticamente.** Da igual cómo: convenciones de nombres, *flags* del compilador u otros mecanismos, mientras sea **fácil hacer lo correcto**.
+
+```js
+// Separado y desactivado por defecto: solo existe fuera de producción
+if (process.env.NODE_ENV !== 'production') {
+  app.get('/__debug/state', debugHandler);
+}
+```
+
+### Mejor estrategia a largo plazo: convertirlo en logging
+
+Activa **pronto un sistema de logging** y úsalo directamente, o **transforma las sentencias de depuración en sentencias de log**. Si una información es útil ahora, quizá lo sea después. Con logging no hace falta borrar ese código: basta con **activar los logs relevantes cuando se necesiten**, incluso en producción.
+
+```js
+// ❌ console.log('usuario', user)  → se olvida y acaba en producción (¡con datos sensibles!)
+// ✅ log de nivel debug: apagado por defecto, se activa con LOG_LEVEL=debug sin redeplegar código
+logger.debug({ userId: user.id }, 'Usuario cargado');
+```
+
+> Este código de logging también debe **resistir ataques**, como el resto del código.
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -1070,3 +1098,4 @@ const logger = pino({ redact: ['req.headers.authorization', 'password', '*.token
 - Maybe/Option/Result (Haskell, Rust `?`, Swift `?.`): el tipo obliga a tratar el error antes de usar el valor; aún se puede ignorar a propósito. Go devuelve `(valor, err)`: evita valores especiales, pero hay que acordarse de mirar `err`.
 - El manejo de errores también tiene que ser seguro: elige mecanismos que sigan funcionando cuando otros modifiquen el código.
 - Logs: detalles al log, no al usuario. Registra logins (correctos y fallidos), posibles ataques, con fecha precisa, origen y categoría. Escapa los datos no confiables (log forging con `\n`), prefiere logs estructurados, centraliza, limita el acceso y nunca registres contraseñas (CWE-532).
+- El código de depuración olvidado en producción es fuente de vulnerabilidades: sepáralo para quitarlo fácil o, mejor, conviértelo en logs de nivel debug que se activan cuando hace falta.
