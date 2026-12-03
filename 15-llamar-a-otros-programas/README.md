@@ -1070,6 +1070,48 @@ logger.debug({ userId: user.id }, 'Usuario cargado');
 
 > Este código de logging también debe **resistir ataques**, como el resto del código.
 
+### Aserciones (`assert`)
+
+Muchos lenguajes tienen sentencias o expresiones **`assert`** para declarar algo que **siempre debería ser cierto** en tiempo de ejecución: útiles como **comprobación de cordura** mientras el programa corre.
+
+| Lenguaje | Aserción |
+| --- | --- |
+| Java | sentencia `assert` |
+| Python | sentencia `assert` |
+| C / C++ / Rust | macro `assert()` |
+| Node.js | `assert()` del módulo `node:assert` |
+
+En la mayoría, si la aserción falla se lanza una **excepción**.
+
+- **Valen la pena** porque detienen los problemas antes de que empeoren.
+- **Pero** si un atacante puede provocar el fallo de una aserción, el resultado puede ser **cerrar la aplicación** u otra reacción **más grave de lo necesario**.
+
+**Cómo usarlas con seguridad:**
+
+1. **No dejes que el atacante pueda disparar una aserción.** En particular, **nunca uses aserciones para validar entrada no confiable**:
+   - Contrarrestar la entrada del atacante es **comportamiento esperado**: debe manejarse **a propósito**, no con aserciones.
+   - Las aserciones suelen poder **desactivarse** con *flags* del compilador o del runtime (`-O` en Python, `-DNDEBUG` en C, en Java vienen desactivadas salvo `-ea`). Depender de ellas para la seguridad viola el principio de **validación de entrada no eludible**: una optimización habitual puede desactivar sin querer una protección vital.
+2. **Limita el impacto de un fallo**: donde sea práctico, limita la respuesta (o el manejador de la excepción) a la **sesión del atacante**. Por ejemplo, termina **solo esa conexión**, no todo el proceso ni todas las sesiones activas.
+
+```js
+const assert = require('node:assert');
+
+// ❌ Validar entrada con assert: el atacante tumba el proceso o lo salta
+assert(typeof req.body.qty === 'number');
+
+// ✅ Validación de entrada explícita: comportamiento esperado
+if (!Number.isSafeInteger(req.body.qty) || req.body.qty < 1) return res.status(400).end();
+
+// ✅ assert para invariantes internos que SIEMPRE deben cumplirse
+assert(total >= 0, 'el total nunca puede ser negativo');
+```
+
+> Las aserciones son geniales para condiciones que **siempre** deben cumplirse, pero **nunca deben reemplazar a la validación de entrada**.
+
+> Aserción alcanzable por un atacante: [CWE-617](https://cwe.mitre.org/data/definitions/617.html) (*Reachable Assertion*), #40 del CWE Top 25 de 2019.
+
+**Bonus:** las aserciones hacen más efectivo el ***fuzzing***, porque detectan antes los comportamientos inesperados. Suele ser buena idea poner **muchas**, siempre que comprueben cosas que **siempre** deberían ser ciertas. (El *fuzzing* se verá más adelante.)
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -1099,3 +1141,4 @@ logger.debug({ userId: user.id }, 'Usuario cargado');
 - El manejo de errores también tiene que ser seguro: elige mecanismos que sigan funcionando cuando otros modifiquen el código.
 - Logs: detalles al log, no al usuario. Registra logins (correctos y fallidos), posibles ataques, con fecha precisa, origen y categoría. Escapa los datos no confiables (log forging con `\n`), prefiere logs estructurados, centraliza, limita el acceso y nunca registres contraseñas (CWE-532).
 - El código de depuración olvidado en producción es fuente de vulnerabilidades: sepáralo para quitarlo fácil o, mejor, conviértelo en logs de nivel debug que se activan cuando hace falta.
+- `assert` es para invariantes internos, nunca para validar entrada no confiable (se puede desactivar y el atacante puede tumbar el proceso, CWE-617). Si falla, limita el impacto a la sesión del atacante. Muchas aserciones ayudan al fuzzing.
