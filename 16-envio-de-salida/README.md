@@ -777,6 +777,75 @@ res.redirect(u.href);
 
 > Redirección abierta: [CWE-601](https://cwe.mitre.org/data/definitions/601.html), #37 del CWE Top 25 en 2021 (#32 en 2019).
 
+## `target` con nombre, `window.open` y *tabnapping*
+
+Un problema curioso que muchos desarrolladores web desconocen.
+
+- `<a href=...>` crea un enlace; `<a href=... target=...>` hace que, al hacer clic, se abra en un **"destino" con nombre**. `target="_blank"` lo abre en una **pestaña nueva**.
+- Históricamente `_blank` podía ser una vulnerabilidad, pero **la especificación HTML se cambió** y los navegadores modernos ya lo corrigieron.
+
+### El caso que todavía hay que vigilar
+
+Hay problema si se cumplen **las tres cosas a la vez**:
+
+1. Usas `<a>` con un **`target` con nombre**, o `window.open()` con un destino con nombre, **y**
+2. la página nueva es de **otro sistema en el que no confías del todo**, **y**
+3. el nombre del destino **no es** uno de los valores seguros: `_self` (por defecto en `<a>`), `_blank` (por defecto en `window.open()`), `_parent` o `_top`.
+
+**Qué hacer:**
+- Al cargar páginas de otros sitios, **no uses destinos con nombre** (salvo los seguros).
+- Si de verdad lo necesitas, añade **`rel="noopener"`** a la etiqueta `<a>` (en `window.open`, la opción `'noopener'`).
+
+```html
+<!-- ❌ Destino con nombre hacia un sitio externo -->
+<a href="https://externo.example" target="ventanaAyuda">Ayuda</a>
+
+<!-- ✅ -->
+<a href="https://externo.example" target="ventanaAyuda" rel="noopener">Ayuda</a>
+<a href="https://externo.example" target="_blank">Ayuda</a>   <!-- noopener implícito en navegadores modernos -->
+```
+
+```js
+window.open('https://externo.example', 'ventanaAyuda', 'noopener');   // ✅
+```
+
+### Por qué es un problema
+
+Los navegadores mantienen compatibilidad con sistemas antiguos: con un destino con nombre, **reutilizan** una ventana existente con ese nombre (o la crean), y le dan un valor **`opener`** que apunta a la página que la abrió. Era habitual en webs antiguas con *pop-ups*, y funciona bien si la ventana con nombre es de confianza.
+
+Pero si la nueva página es de un sitio **no confiable**, puede **manipular la página que la abrió**: es el ***tabnapping*** (el nuevo sitio toma el control de otra pestaña). Sin contramedida, la página receptora podría:
+
+- **forzar a la página original a navegar a otra** (`window.opener.location.href = nuevaURL`);
+- mostrar una página **que parece la original** pero está en otro sitio (p. ej. un login falso);
+- **engañar al usuario** para que haga acciones en una página que parece la misma, pero no lo es.
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant A as Pestaña A: tu sitio
+    participant B as Pestaña B: sitio externo
+    U->>A: Clic en enlace (target con nombre, sin noopener)
+    A->>B: Abre el sitio externo (B.opener = A)
+    B->>A: window.opener.location = "https://falso-tu-sitio.com/login"
+    U->>A: Vuelve a la pestaña A: ve "tu sitio" pidiendo login otra vez
+```
+
+### Protecciones de los navegadores modernos
+
+- Antes era mucho más común porque **también afectaba a `_blank`**. Hoy los navegadores **añaden `rel="noopener"` automáticamente** con `_blank`.
+- Los otros destinos "seguros" también están protegidos porque operan **dentro del mismo origen**.
+- **En los casos poco comunes** (destinos con nombre propios), **la protección la tienes que añadir tú**.
+
+### ¿Y `rel="noreferrer"`?
+
+Puede que veas guías antiguas que recomiendan `rel="noreferrer"`:
+
+- **Ya no hace falta** mientras mantengas la **política de referrer por defecto**: los navegadores modernos usan **`strict-origin-when-cross-origin`**, así que el otro sitio ve **el dominio**, pero **no la ruta ni la URL detallada**.
+- Si **relajas** la política de referrer (hazlo con cuidado), `rel="noreferrer"` evita que la información detallada llegue al otro sitio **en ese enlace concreto**. Se pueden combinar: `rel="noopener noreferrer"`.
+- En general, **mejor usar valores por defecto seguros** que intentar poner un valor seguro en cada uso.
+
+Referencia histórica: *Security Vulnerability and Browser Performance Impact of Target="_blank"*, Darren Sim (2019).
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -797,3 +866,4 @@ res.redirect(u.href);
 - Sesiones seguras: session id de ≥128 bits de un CSPRNG (no `Math.random()`), por HTTPS con `Secure` y `HttpOnly`; id nuevo en cada login (contra session fixation, CWE-384); logout que invalide en el servidor y borre la cookie; expiración por inactividad.
 - CSRF: otra web hace que el navegador del usuario envíe una petición a tu sitio con su sesión, y el servidor la cree intencionada. Es lo contrario del XSS: XSS engaña al cliente, CSRF engaña al servidor.
 - Redirección abierta (CWE-601): redirigir a una URL que da el usuario facilita el phishing. Evítalo; si no, mapea ids a destinos propios, permite solo rutas locales (sin `//` ni `\`) o usa una lista blanca de hosts. Cuidado también con los forwards internos.
+- Tabnapping: un `target` con nombre propio (o `window.open` con nombre) hacia un sitio no confiable le da `window.opener`, y puede redirigir tu pestaña a una copia falsa. Usa `rel="noopener"`. `_blank`, `_self`, `_parent` y `_top` ya están protegidos; `noreferrer` solo hace falta si relajas la política de referrer.
