@@ -600,6 +600,14 @@ flowchart LR
 
 > Las cookies de rastreo plantean problemas de **privacidad**, pero otras cookies **refuerzan la seguridad**, sobre todo las que se usan para las **sesiones de login**.
 
+### Cookies y sesiones de login
+
+Las cookies son importantes en parte porque se usan a menudo para implementar **sesiones de login** en la web.
+
+- Una **sesión de login** es simplemente el **periodo de actividad** entre que el usuario **inicia sesión** y **la cierra**.
+- El protocolo original de la web (**HTTP**) **no tenía forma de implementar sesiones**: cada petición es independiente (*stateless*).
+- Las cookies ofrecen un **mecanismo simple** para soportarlas: tras el login, el servidor envía una cookie con un **identificador de sesión**, y el navegador la devuelve en cada petición para que el servidor sepa quién es.
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -616,3 +624,4 @@ flowchart LR
 - Cookies: datos que el servidor envía al navegador y que este devuelve en cada petición a ese servidor (con restricciones); suelen identificar la sesión.
 - Atributos de cookies: `Secure` (solo HTTPS), `HttpOnly` (invisible para JS) y `SameSite` al menos `Lax` (`Strict` si se puede); sin expiración = cookie de sesión.
 - Cookies de rastreo: con `SameSite=None` y expiración larga permiten seguir al usuario entre sitios (imágenes de terceros); son un problema de privacidad regulado por leyes de consentimiento. Las cookies de sesión, en cambio, ayudan a la seguridad.
+- HTTP no tiene estado; las cookies permiten implementar sesiones de login (el periodo entre iniciar y cerrar sesión).
