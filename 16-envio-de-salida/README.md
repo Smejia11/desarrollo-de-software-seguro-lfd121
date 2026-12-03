@@ -426,6 +426,51 @@ Se evita indicando **qué páginas pueden enmarcar** tu contenido:
 
 > Es el sustituto moderno de la cabecera `X-Frame-Options: DENY` / `SAMEORIGIN`.
 
+### Laboratorio: CSP en Express con Helmet ✅
+
+**Tarea:** usar el middleware **Helmet** para que una app Express envíe cabeceras de endurecimiento con una **CSP** que solo permita scripts del propio sitio y de `https://example.com`, y estilos solo del propio sitio.
+
+```js
+const express = require("express");
+const helmet = require("helmet");
+
+const app = express();
+
+// Use Helmet to insert hardening headers
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      "script-src": ["'self'", "https://example.com"],
+      "style-src": ["'self'"]
+    },
+  },
+}));
+
+app.get("/", (req, res) => {
+  res.send("Hello world!");
+});
+```
+
+**Qué hace cada parte:**
+
+| Parte | Significado |
+| --- | --- |
+| `helmet(...)` | Middleware que añade cabeceras de seguridad (CSP, `X-Content-Type-Options`, `Strict-Transport-Security`, etc.) |
+| `contentSecurityPolicy.directives` | Las directivas que forman la cabecera `Content-Security-Policy` |
+| `"script-src": ["'self'", "https://example.com"]` | Scripts solo del propio origen y de `https://example.com`; bloquea scripts **en línea** y de cualquier otro origen |
+| `"style-src": ["'self'"]` | Estilos solo del propio origen; bloquea estilos en línea |
+
+Cabecera resultante (aprox.; Helmet añade sus directivas por defecto, como `default-src 'self'`, `object-src 'none'` o `frame-ancestors 'self'`):
+
+```http
+Content-Security-Policy: default-src 'self'; script-src 'self' https://example.com; style-src 'self'; object-src 'none'; frame-ancestors 'self'; ...
+```
+
+**Detalles a recordar:**
+- `'self'` lleva **comillas simples dentro de las dobles** (`"'self'"`): es la sintaxis de la CSP.
+- Permitir `https://example.com` significa **confiar plenamente** en ese sitio (y le das información de tus usuarios: privacidad).
+- Con esta CSP, todo el JS y el CSS deben estar en **archivos aparte**.
+
 ### Desarrollar pensando en la CSP
 
 Al desarrollar un sitio, conviene **recorrer la especificación de la CSP y restringir todo lo posible**: cuanto menos permitas, **menos podrá hacer el atacante** si se cuela un error.
