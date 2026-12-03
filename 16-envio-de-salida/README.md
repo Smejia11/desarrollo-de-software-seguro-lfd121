@@ -282,6 +282,51 @@ const url = `/buscar?q=${encodeURIComponent(texto)}&page=1`;
 
 > Escapar no basta para el **scheme**: si el usuario controla una URL completa (p. ej. en `href`), comprueba con una lista blanca que sea `http:` o `https:`, para bloquear `javascript:alert(1)`.
 
+## Alternativas y medidas complementarias contra el XSS
+
+La mejor forma de prevenir el XSS es un **framework o librería que escape HTML por defecto**: escapa de forma **consistente** en todos los caminos de salida. Pero a veces no puedes usarlo, o hacen falta medidas adicionales. Hay alternativas, cada una con sus limitaciones.
+
+### Funciones *wrapper*
+
+Si no puedes contar con un framework que escape solo, crea un **wrapper** que reciba los datos no confiables, los escape y **produzca la salida**: así se maneja en **un solo sitio**.
+
+- **Riesgo:** que sea fácil **saltárselo**.
+- Para reducirlo, el wrapper debe hacer el **escape y la salida en un solo paso**. Si son llamadas separadas (`SendOutput(EscapeHTML(data))`), es demasiado fácil llamar por error a la versión insegura `SendOutput(data)`.
+
+```js
+// ❌ Dos pasos: alguien acabará escribiendo res.write(dato)
+res.write(escapeHtml(dato));
+
+// ✅ Un solo paso: la única forma "cómoda" de escribir es la segura
+function writeText(res, dato) {
+  res.write(escapeHtml(String(dato)));
+}
+```
+
+> Si los desarrolladores pueden saltarse el wrapper, la protección falla.
+
+### Filtrado de entrada muy estricto
+
+A veces se sugiere filtrar la entrada de forma muy estricta, prohibiendo todos los metacaracteres HTML (`& < > " '`). En teoría evita el XSS en HTML, y **si puedes limitar así la entrada, hazlo** (siempre hay que limitar la entrada no confiable todo lo posible).
+
+- **En la práctica no basta contra el XSS**: tarde o temprano alguna entrada **necesita** algún metacarácter. Un señor **O'Malley** no estaría contento si su nombre no admitiera comillas simples.
+- Incluso un sistema que empieza con esa limitación **suele superarla con el tiempo**.
+- **Úsalo como medida de endurecimiento**, pero **no** como protección contra el XSS por sí sola.
+
+### Cookies `HttpOnly`
+
+Medida de endurecimiento **muy leve**: el atributo **`HttpOnly`** en las cookies hace que, si se ejecuta un script malicioso, **no pueda ver el valor de la cookie** (`document.cookie`).
+
+- Úsalo siempre que puedas (**limita privilegios**), pero solo sirve **junto con otras medidas**: el script del atacante aún puede hacer peticiones **en nombre** de la víctima.
+
+```js
+res.cookie('session', token, { httpOnly: true, secure: true, sameSite: 'lax' });
+```
+
+> **Ninguna medida aislada evita por completo el XSS.** Combinar defensas es esencial, sobre todo en aplicaciones con muchos caminos de salida.
+
+Lo ideal es combinar el *auto-escaping* con algo que **limite el daño cuando se comete un error**. En la web existe: la **Content Security Policy (CSP)**, tema de la siguiente unidad.
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -291,3 +336,4 @@ const url = `/buscar?q=${encodeURIComponent(texto)}&page=1`;
 - Contra el XSS: escapa la salida no confiable (`& < > " '` → entidades HTML), con el escape adecuado a cada contexto (HTML, URL, JS, cabeceras). Como hay que acertar siempre, usa frameworks con auto-escaping (React, EJS `<%= %>`, Jinja, ERB) y evita sus salidas sin escapar (`dangerouslySetInnerHTML`, `<%- %>`, `innerHTML`).
 - Si tienes que permitir algo de HTML del usuario, usa una lista blanca exacta de etiquetas y atributos con una librería probada (sanitize-html, DOMPurify); hacerlo a mano es muy fácil de hacer mal.
 - Las URLs incrustadas tienen su propio escape: UTF-8 y luego `%hh` para todo byte que no sea `A-Z a-z 0-9 . - * _` (espacio = `%20` o `+`). En JS, `encodeURIComponent`/`URLSearchParams`; y lista blanca de schemes (`http`/`https`) si el usuario controla la URL entera.
+- Sin framework con auto-escaping: wrapper que escape Y escriba en un solo paso. Filtrar la entrada con dureza ayuda pero no basta (O'Malley). `HttpOnly` es un endurecimiento leve. Ninguna medida sola basta: combina auto-escaping con CSP.
