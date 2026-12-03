@@ -67,8 +67,46 @@ flowchart LR
 
 > Ninguna herramienta encuentra **todo**: que una herramienta no reporte nada **no demuestra** que el código sea seguro. Más detalles: NIST, *SATE V Report: Ten Years of Static Analysis Tool Expositions* (2018).
 
+## Cómo añadir herramientas a un proyecto
+
+La mejor forma de configurar las herramientas de seguridad depende de si el proyecto **ya existe** o **está empezando**:
+
+| Situación | Configuración recomendada | Por qué |
+| --- | --- | --- |
+| **Proyecto existente** | **Limita mucho lo que reportan** y céntrate en las vulnerabilidades que más te preocupan. Cuando las resuelvas, **sube la sensibilidad** o **añade más herramientas** | Te da tiempo de **aprender a ajustar** la herramienta y entender sus resultados. **No tiene sentido detectar más problemas de los que puedes atender** (miles de alertas → nadie las mira) |
+| **Proyecto nuevo** | Configúralas **muy sensibles** desde el principio | No te vas a ver **abrumado** por los reportes y recibes **feedback inmediato** de lo que pueden detectar |
+
+```js
+// Ejemplo con ESLint en un proyecto existente: empezar con pocas reglas como error
+// y el resto como aviso; ir endureciendo con el tiempo.
+rules: {
+  'no-eval': 'error',            // lo crítico, desde ya
+  'no-implied-eval': 'error',
+  'eqeqeq': 'warn',              // lo demás, primero como aviso
+}
+```
+
+### ¿Dónde se añaden?
+
+**Como mínimo, en el *pipeline* de integración continua (CI).** Así cada cambio incremental se analiza una y otra vez y los problemas de seguridad se detectan **pronto** (en el *pull request*, no en producción).
+
+```yaml
+# GitHub Actions / Azure DevOps: cada PR pasa por SAST, SCA y pruebas
+- run: npm ci
+- run: npm run lint          # estático
+- run: npm audit --audit-level=high   # SCA
+- run: npm test              # dinámico
+# + CodeQL / Semgrep como SAST
+```
+
+### Coste
+
+- Algunas herramientas son **de código abierto (OSS)** y otras **propietarias**.
+- Algunas propietarias son **caras**, pero si las usas para desarrollar **OSS**, muchas herramientas o servicios son **gratis** o tienen **grandes descuentos** (p. ej. CodeQL y Dependabot son gratis en repos públicos de GitHub).
+
 ## Ideas clave
 
 - Verificar la seguridad combina análisis estático (sin ejecutar: SAST) y dinámico (ejecutando: fuzzing, escáneres web), conociendo los límites de cada herramienta.
 - Estático = sin ejecutar (SAST, revisión de código, linters); dinámico = ejecutando con entradas y comprobando (pruebas, fuzzing, DAST); híbrido = ambos.
 - Ningún detector es perfecto: TP, FP (alerta falsa, tipo I), TN y FN (defecto que se escapa, tipo II). Menos falsos positivos suele implicar más falsos negativos. Que una herramienta no encuentre nada no prueba que el código sea seguro.
+- Proyecto existente: herramientas poco sensibles al principio y ir subiendo (no detectes más de lo que puedes arreglar); proyecto nuevo: muy sensibles desde el día uno. Ponlas al menos en el CI. Muchas herramientas son gratis para proyectos OSS.
