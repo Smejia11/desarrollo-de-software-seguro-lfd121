@@ -1076,6 +1076,43 @@ flowchart LR
 
 > Es un ejemplo de **dejar que usuarios no confiables controlen el formato de salida**, en este caso permitiendo **ejecutar código arbitrario**. Desconfía de dar ese nivel de control.
 
+## Minimizar la información que se revela (*feedback*)
+
+**No des información relevante para la seguridad ni sensible a usuarios no confiables.** Si falla una petición privilegiada, **informa del fallo sin decir por qué**. En resumen: minimiza el *feedback* que pueda comprometer la seguridad y envía el **diagnóstico detallado a los logs de auditoría**.
+
+| Situación | Qué hacer | Por qué |
+| --- | --- | --- |
+| **Antes de autenticar** (servicio de red, programa de login) | Da la **mínima información**; en especial, **no reveles el número de versión** | Si se descubre una vulnerabilidad en esa versión, quienes no actualicen **anuncian que son vulnerables** |
+| **Escribir una contraseña** | No muestres la contraseña completa mientras se escribe; **como mucho, el último carácter**. En HTML, `type="password"`. Un icono de **"ojo"** para mostrarla está bien, porque solo se muestra **a petición explícita** del usuario, no por defecto | Mostrarla entera la expone a otros |
+| **Login fallido** | Mensaje genérico: **"usuario o contraseña incorrectos"**. No digas si falló el usuario o la contraseña | Si no, el atacante **confirma usuarios válidos** y le facilitas los siguientes ataques |
+| **Registro con un email** | **No reveles si el email ya existe** | El atacante podría saber qué emails tienen cuenta (**enumeración de cuentas**) |
+| **Recuperar contraseña** | **No indiques si la cuenta existe** | Mismo motivo |
+| **En general** | No muestres datos sensibles o privados **salvo que hagan falta en ese momento** | Menos exposición |
+
+```js
+// Recuperar contraseña: misma respuesta exista o no la cuenta
+app.post('/password-reset', async (req, res) => {
+  const user = await User.findOne({ email: String(req.body.email) });
+  if (user) await enviarCorreoReset(user.email);       // email confirmado de la BD
+  logger.info({ event: 'password_reset_requested', found: Boolean(user) });
+  res.json({ message: 'Si el correo está registrado, recibirás un enlace.' });
+});
+```
+
+> Ojo también con las diferencias de **tiempo de respuesta** (enviar un correo tarda más): si son grandes, también revelan si la cuenta existe. Se puede encolar el envío (p. ej. con BullMQ) para responder igual de rápido.
+
+### Logs de auditoría desde el principio
+
+- **Implementa los logs de auditoría pronto** en el desarrollo.
+- Si necesitas información detallada para depurar, **regístrala en los logs** en vez de mostrarla al usuario.
+- Unos buenos logs permiten capturar información útil del estado **sin exponerla** a usuarios no confiables, y tenerlos desde el principio **reduce la tentación** de filtrar detalles en los mensajes que ve el usuario.
+
+### Impedir el acceso a información no autorizada
+
+Asegúrate de que los usuarios **no puedan acceder a información no autorizada**: define claramente los **permisos** y los **espacios de nombres** (p. ej. filtrar siempre por el dueño: `Pedido.find({ _id, userId: req.user.id })`, nunca solo por `_id`).
+
+> Exposición de información sensible a un actor no autorizado: [CWE-200](https://cwe.mitre.org/data/definitions/200.html), **#4 del CWE Top 25 en 2019** (#20 en 2021).
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -1101,3 +1138,4 @@ flowchart LR
 - Política del mismo origen: el JS solo puede leer recursos de su mismo origen (protocolo + puerto + host). CORS permite relajarla declarando en cabeceras qué orígenes y métodos se aceptan; bien configurado es útil, demasiado permisivo expone datos.
 - CORS: peticiones simples (GET/HEAD/POST con cabeceras y Content-Type básicos) vs. con preflight `OPTIONS`. Evita `Access-Control-Allow-Credentials: true`; si lo usas, lista blanca exacta de orígenes (nunca reflejar cualquier `Origin`). `*` solo para datos públicos que no varían, y `Vary: Origin` cuando la respuesta depende del origen.
 - Nunca dejes que el usuario controle la cadena de formato o la plantilla: en C (`printf(entrada)`, `%n`) permite leer y escribir memoria; en plantillas, ejecutar código (SSTI); en log4j (Log4Shell, `${jndi:ldap://...}`), RCE. El usuario aporta datos, no formatos. Locale para elegir entre plantillas confiables, ok.
+- Minimiza el feedback: sin versión antes del login, contraseñas ocultas (ojo opcional), "usuario o contraseña incorrectos", no revelar si un email o cuenta existe (registro, reset), detalles al log de auditoría y permisos claros (CWE-200).
