@@ -489,6 +489,45 @@ app.use(helmet.contentSecurityPolicy({
 
 Hay **otras cabeceras HTTP** que ayudan a endurecer un sitio; son el tema de la siguiente unidad.
 
+## Otras cabeceras HTTP de endurecimiento
+
+Al servir páginas web puedes **limitar lo que se puede hacer con ellas**, para que al atacante le cueste más causar daños graves. La **CSP** es quizá la cabecera más importante, pero hay otras:
+
+| Cabecera | Valor recomendado | Qué hace |
+| --- | --- | --- |
+| **`X-Content-Type-Options`** | `nosniff` | Indica que los tipos MIME enviados son correctos y que el receptor **no debe adivinar** el tipo. Evita que el atacante engañe al navegador para que use otro tipo (p. ej. tratar como script un archivo subido como imagen) |
+| **`X-Frame-Options`** | `DENY` o `SAMEORIGIN` | Como `frame-ancestors` de la CSP: prohíbe los frames o solo los permite del mismo origen → contra el **clickjacking**. Técnicamente está **obsoleta** frente a `frame-ancestors`, pero sigue haciendo falta si puedes tener usuarios de **Internet Explorer** (no soporta `frame-ancestors`) |
+| **`Strict-Transport-Security`** (HSTS) | `max-age=31536000` | Durante ese número de segundos, en las visitas futuras **solo se permite HTTPS**, nunca HTTP inseguro. `31536000` = **un año**; un valor mayor también está bien |
+
+```http
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Strict-Transport-Security: max-age=31536000
+```
+
+```js
+app.use(helmet());   // Helmet pone todas estas por defecto (HSTS, nosniff, X-Frame-Options: SAMEORIGIN, CSP…)
+```
+
+Si tu sitio es público, puedes probar sus cabeceras con [Security Headers](https://securityheaders.com/).
+
+### Cuidado con las cabeceras construidas con datos no confiables
+
+Por varios motivos puedes decidir enviar otras cabeceras HTTP. Si parte de esa información puede venir de un **atacante**, ten **especial cuidado** y haz una **validación de entrada muy cuidadosa**.
+
+**División de respuestas HTTP (*HTTP header splitting* / *response splitting*):** el atacante consigue meter un **salto de línea** (`\r\n`) en la entrada. En HTTP/1.1 y 2, el texto que sigue al salto puede interpretarse como **una cabecera más, puesta por el atacante**. Eso puede **desactivar muchas protecciones** o incluso permitir **montar un ataque** (p. ej. fijar una cookie, o inyectar contenido en la respuesta).
+
+```js
+// ❌ Valor de cabecera con datos del usuario
+res.setHeader('X-Usuario', req.query.nombre);
+// nombre = "ana\r\nSet-Cookie: session=atacante" → cabecera extra del atacante
+
+// ✅ Validar con lista blanca antes de usarlo en una cabecera
+if (!/^[a-zA-Z0-9_-]{1,32}$/.test(req.query.nombre)) return res.status(400).end();
+```
+
+> Node moderno rechaza los caracteres `\r` y `\n` en valores de cabecera (lanza `ERR_INVALID_CHAR`), pero no te apoyes solo en eso: valida, y cuidado con las **redirecciones** (`res.redirect(req.query.next)`) que mezclan datos del usuario en la cabecera `Location`.
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -501,3 +540,4 @@ Hay **otras cabeceras HTTP** que ayudan a endurecer un sitio; son el tema de la 
 - Sin framework con auto-escaping: wrapper que escape Y escriba en un solo paso. Filtrar la entrada con dureza ayuda pero no basta (O'Malley). `HttpOnly` es un endurecimiento leve. Ninguna medida sola basta: combina auto-escaping con CSP.
 - CSP: defensa en profundidad que limita el daño de un XSS. Envíala como cabecera HTTP (mejor que `<meta>`). `default-src 'self'` solo permite recursos del propio sitio y bloquea scripts/estilos en línea y `eval`, así que saca todo el JS y CSS a archivos aparte. Usa la CSP más restrictiva posible y relájala solo donde haga falta.
 - Mínimo privilegio en la CSP: estricta en casi todas las páginas; si hace falta, permite sitios concretos (cuidado con la privacidad) o hashes de scripts en línea (mejor moverlos a archivos). `frame-ancestors 'none'` (o `'self'`) evita el clickjacking.
+- Otras cabeceras: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY/SAMEORIGIN` (obsoleta frente a `frame-ancestors`, útil para IE) y HSTS `max-age=31536000`. Nunca metas datos del usuario sin validar en cabeceras: un `\r\n` permite inyectar cabeceras (header splitting).
