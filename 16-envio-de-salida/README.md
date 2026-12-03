@@ -1113,6 +1113,64 @@ Asegúrate de que los usuarios **no puedan acceder a información no autorizada*
 
 > Exposición de información sensible a un actor no autorizado: [CWE-200](https://cwe.mitre.org/data/definitions/200.html), **#4 del CWE Top 25 en 2019** (#20 en 2021).
 
+## Cachés y datos sensibles
+
+Las **cachés** (copias intermedias de los datos) **mejoran mucho el rendimiento**. Pero si sirves información **muy sensible**, **evita cachearla** siempre que sea práctico:
+
+- Sirve los datos sensibles **solo desde páginas controladas**.
+- **Desactiva la caché por completo** en el **servidor**, el **cliente** y **cualquier proxy** intermedio.
+- Reduce el riesgo de **exposición accidental** y aplica el principio de **mínimo privilegio**.
+
+La caché puede ocurrir en cualquier parte del sistema, pero el cacheo innecesario de datos sensibles es especialmente común **en la salida**.
+
+### Desactivar la caché con cabeceras HTTP
+
+En el servidor, las cachés más usadas son **memcached** y **Redis**. Para desactivar la caché del **navegador** y de los **proxies web**:
+
+```http
+Cache-Control: no-cache, no-store, must-revalidate
+Pragma: no-cache
+Expires: 0
+```
+
+Algunas de estas cabeceras solo importan para navegadores **muy antiguos**. Si solo te importan los navegadores actuales, basta con:
+
+```http
+Cache-Control: no-store, must-revalidate
+```
+
+```js
+// Express: rutas con datos sensibles
+app.use('/api/cuenta', (req, res, next) => {
+  res.set('Cache-Control', 'no-store, must-revalidate');
+  next();
+});
+```
+
+> `no-store` = no guardar **nada** (ni en disco ni en memoria). `no-cache` **sí** permite guardar, pero obliga a revalidar antes de usarlo: **no basta** para datos sensibles.
+
+### Por qué importa usar los controles correctos
+
+El riesgo **no es teórico**. Muchas webs ignoraron durante años los estándares:
+
+- **HTTP/1.1 (1999)** introdujo **`no-store`** para impedir que el contenido se escribiera en disco, pero muchos sitios se apoyaban **solo** en el comportamiento específico de **Internet Explorer**.
+- Una evaluación de **2017** (Independent Security Evaluators, *Industry-wide Misunderstandings of HTTPS*) encontró que el **70 %** de los sitios financieros, sanitarios, de seguros y de servicios públicos probados **no impedían que el navegador cacheara contenido sensible**, porque solo usaban la petición **no estándar**.
+
+**Lecciones:**
+- Usa siempre una **interfaz estándar** para pedir una capacidad de seguridad: es más probable que siga funcionando en el futuro.
+- Considera **comprobaciones adicionales** para asegurar que los datos cacheados solo se envían a **quien está autorizado** a recibirlos.
+
+### Caso real: las cachés de ChatGPT (2023)
+
+En 2023 dos problemas relacionados con cachés afectaron a ChatGPT:
+
+| Problema | Qué pasó | Consecuencia |
+| --- | --- | --- |
+| **Bug en la librería cliente de Redis** | Las peticiones **canceladas** podían **corromper la conexión** y devolver datos de **otro usuario** sin relación | Usuarios **normales** (sin atacar nada) vieron títulos de chats y datos personales de otros: nombre y apellidos, email, dirección de pago, **últimos 4 dígitos de la tarjeta** y su fecha de caducidad |
+| **Cacheo en la CDN** | Un atacante podía crear un **enlace especial** que hacía que la **CDN cacheara el token de acceso** de la víctima | **Robo de cuenta**: ver el historial de chats y los datos de facturación de otro usuario |
+
+> Con Redis como caché (algo muy habitual con Node + BullMQ), usa **claves que incluyan el usuario** (`perfil:${userId}`), nunca solo la ruta, y configura la CDN para **no cachear** respuestas con `Authorization` o cookies de sesión.
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -1139,3 +1197,4 @@ Asegúrate de que los usuarios **no puedan acceder a información no autorizada*
 - CORS: peticiones simples (GET/HEAD/POST con cabeceras y Content-Type básicos) vs. con preflight `OPTIONS`. Evita `Access-Control-Allow-Credentials: true`; si lo usas, lista blanca exacta de orígenes (nunca reflejar cualquier `Origin`). `*` solo para datos públicos que no varían, y `Vary: Origin` cuando la respuesta depende del origen.
 - Nunca dejes que el usuario controle la cadena de formato o la plantilla: en C (`printf(entrada)`, `%n`) permite leer y escribir memoria; en plantillas, ejecutar código (SSTI); en log4j (Log4Shell, `${jndi:ldap://...}`), RCE. El usuario aporta datos, no formatos. Locale para elegir entre plantillas confiables, ok.
 - Minimiza el feedback: sin versión antes del login, contraseñas ocultas (ojo opcional), "usuario o contraseña incorrectos", no revelar si un email o cuenta existe (registro, reset), detalles al log de auditoría y permisos claros (CWE-200).
+- Datos sensibles: no los caches (servidor, navegador, proxies, CDN). `Cache-Control: no-store, must-revalidate` (estándar; `no-cache` no basta). El 70 % de sitios sensibles fallaba en 2017 por usar métodos no estándar; ChatGPT 2023 filtró datos por un bug de Redis y robó cuentas por cacheo en la CDN.
