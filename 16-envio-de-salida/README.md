@@ -676,6 +676,48 @@ La mayoría de frameworks lo permiten configurar fácilmente.
 
 > Fijación de sesión: [CWE-384](https://cwe.mitre.org/data/definitions/384.html), #37 del CWE Top 25 de 2019.
 
+## Cross-Site Request Forgery (CSRF)
+
+Otro ataque al que las webs han sido vulnerables a menudo es la **falsificación de peticiones entre sitios** (*cross-site request forgery*, **CSRF** o **XSRF**). Hoy es **menos frecuente**, pero aún puede ocurrir. Es un buen ejemplo de cómo **clases enteras de vulnerabilidades se vuelven menos comunes** cuando los sistemas adoptan **valores por defecto más seguros** (como `SameSite=Lax`).
+
+### Qué es
+
+El atacante **engaña al usuario para que envíe datos a un servidor**, y el servidor interpreta la petición **como si el usuario la hubiera hecho a propósito**.
+
+Ejemplo: el atacante pone en **su propia web** un formulario con un botón, pero hace que el navegador del usuario lo **envíe a otro servidor**. Si el usuario tiene **sesión iniciada** en ese servidor (p. ej. su **banco**), el navegador adjunta su cookie de sesión, el servidor ve una petición con una **sesión válida** y puede hacer algo que el usuario **nunca quiso** (como **transferir dinero al atacante**).
+
+```html
+<!-- En https://sitio-malicioso.com -->
+<form action="https://banco.com/transferir" method="POST">
+  <input type="hidden" name="destino" value="cuenta-del-atacante">
+  <input type="hidden" name="monto" value="1000000">
+  <button>¡Reclama tu premio!</button>
+</form>
+<!-- o incluso enviado automáticamente con JavaScript, sin clic -->
+```
+
+```mermaid
+sequenceDiagram
+    participant V as Víctima (sesión abierta en el banco)
+    participant M as sitio-malicioso.com
+    participant B as banco.com
+    V->>M: Visita la web del atacante
+    M-->>V: Página con formulario oculto hacia banco.com
+    V->>B: POST /transferir (el navegador adjunta la cookie de sesión)
+    B-->>V: Transferencia hecha (cree que la pidió el usuario)
+```
+
+### Relación con el XSS
+
+En cierto modo, el CSRF es **lo contrario** del XSS:
+
+| | **XSS** | **CSRF** |
+| --- | --- | --- |
+| Qué confianza explota | La del **usuario en el servidor**: el navegador ejecuta código malicioso que parece venir del sitio | La del **servidor en el cliente**: el servidor cree que el usuario hizo la petición a propósito |
+| A quién engaña | Al **cliente** (navegador) | Al **servidor** |
+
+> **El XSS engaña a los clientes; el CSRF engaña a los servidores.**
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -694,3 +736,4 @@ La mayoría de frameworks lo permiten configurar fácilmente.
 - Cookies de rastreo: con `SameSite=None` y expiración larga permiten seguir al usuario entre sitios (imágenes de terceros); son un problema de privacidad regulado por leyes de consentimiento. Las cookies de sesión, en cambio, ayudan a la seguridad.
 - HTTP no tiene estado; las cookies permiten implementar sesiones de login (el periodo entre iniciar y cerrar sesión).
 - Sesiones seguras: session id de ≥128 bits de un CSPRNG (no `Math.random()`), por HTTPS con `Secure` y `HttpOnly`; id nuevo en cada login (contra session fixation, CWE-384); logout que invalide en el servidor y borre la cookie; expiración por inactividad.
+- CSRF: otra web hace que el navegador del usuario envíe una petición a tu sitio con su sesión, y el servidor la cree intencionada. Es lo contrario del XSS: XSS engaña al cliente, CSRF engaña al servidor.
