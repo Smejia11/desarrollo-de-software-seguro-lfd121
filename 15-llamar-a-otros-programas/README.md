@@ -863,6 +863,45 @@ out:
 
 Fuente: *You're Doing IoT RNG*, Dan Petro y Allan Cecil (Bishop Fox, DEF CON 2021). La generación de números aleatorios criptográficos se verá más adelante.
 
+### Excepciones
+
+La mayoría de lenguajes tienen un mecanismo de **excepciones** (con sus "excepciones"): Java, C#, Python, PHP (5+), Perl, Ruby, Tcl, **JavaScript**, C++, Ada, Smalltalk, Common Lisp, Scheme (6+), Erlang, OCaml…
+
+- Cuando se detecta un error, se **lanza** (*throw* / *raise*) una excepción; para manejarla, se **captura** (*catch* / *rescue*).
+- Al lanzarla, la pila se **desenrolla** hasta encontrar un `catch` que coincida. Muchos lenguajes usan bloques **`try`** para esto.
+
+> Las excepciones pueden simplificar la lógica compleja, **pero solo si se capturan con criterio y de forma segura**.
+
+**Regla 1, en el nivel superior** (el *main*, el bucle de eventos de un framework):
+
+1. **Captura todas las excepciones** (salvo quizá unas pocas).
+2. **Regístralas en el log** con los detalles relevantes, **sin información sensible** (contraseñas, tokens).
+3. Al terminar la petición o el evento (también si hubo excepción), **libera todos los recursos**.
+4. **Continúa el bucle** con el siguiente evento.
+5. Al solicitante basta con decirle **"hubo un problema"** sin más detalles: para eso está el **log interno**. El log sirve para **depurar** y para **detectar intrusiones**.
+
+**Regla 2, en el resto del código:** sé **específico** con las excepciones que capturas y maneja **solo las que puedas tratar adecuadamente**. Los atacantes pueden **provocar excepciones a propósito**, así que los manejadores deben ser seguros.
+
+```js
+// Regla 2: capturar solo lo que sabes manejar
+async function leerConfig(ruta) {
+  try {
+    return JSON.parse(await fs.readFile(ruta, 'utf8'));
+  } catch (err) {
+    if (err.code === 'ENOENT') return {};   // sé qué hacer: no hay config
+    throw err;                              // lo demás, hacia arriba
+  }
+}
+
+// Regla 1: manejador global de Express (nivel superior)
+app.use((err, req, res, next) => {
+  logger.error({ err, path: req.path, requestId: req.id }, 'Error no controlado'); // sin passwords
+  res.status(500).json({ error: 'Hubo un problema', requestId: req.id });          // sin detalles
+});
+```
+
+> En Node: no hagas `process.on('uncaughtException', () => {})` para "seguir como si nada". Tras un error no controlado el estado puede ser inconsistente: registra y deja que el orquestador (AKS) reinicie el proceso.
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -887,3 +926,4 @@ Fuente: *You're Doing IoT RNG*, Dan Petro y Allan Cecil (Bishop Fox, DEF CON 202
 - Llama a APIs pensadas para programas, no a interfaces para humanos (tienen escapes y valores por defecto "adivinados"); y si haces una app interactiva, ofrece también una API. Comprueba siempre los errores: si algo falla con datos no confiables, no sigas como si hubiera funcionado.
 - Manejo de errores: un fallo aquí puede anular la seguridad en silencio. "goto fail" de Apple (CVE-2014-1266): un `goto` duplicado sin llaves saltaba la verificación de firmas y devolvía éxito. Usa llaves, falla por defecto y escribe pruebas negativas.
 - Códigos de retorno: fáciles de olvidar, cada función usa un valor distinto, se mezclan con la lógica. Prefiere excepciones; en C, manejo de errores al final de la función (estilo kernel Linux). Comprueba siempre los retornos: los RNG de IoT ignoraban errores → claves predecibles en ~35.000 millones de dispositivos.
+- Excepciones: en el nivel superior, captura todo, registra sin datos sensibles, libera recursos y responde "hubo un problema"; en el resto, captura solo lo que sabes manejar y relanza lo demás. El atacante puede provocar excepciones a propósito.
