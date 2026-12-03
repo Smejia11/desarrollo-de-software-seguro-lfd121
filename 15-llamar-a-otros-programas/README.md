@@ -770,6 +770,47 @@ execFile('convert', [entrada, salida], (err) => {
 });
 ```
 
+## Manejo de errores
+
+Los programas reales **tienen que manejar errores**. Muchos sistemas en producción dedican **la mayor parte de su código** a eso, porque en entornos reales pueden fallar muchísimas cosas.
+
+- Un **mal manejo de errores** puede causar vulnerabilidades graves.
+- La clave es conocer los **puntos fuertes y débiles** de cada enfoque y tener cuidado con los que tienen trampas conocidas.
+
+> Un manejo de errores débil o inconsistente puede introducir **en silencio** fallos de seguridad críticos.
+
+### Caso real: "goto fail; goto fail;" de Apple ([CVE-2014-1266](https://www.cve.org/CVERecord?id=CVE-2014-1266))
+
+Fallo en la implementación de **SSL/TLS** de Apple en varios de sus sistemas operativos: un **`goto fail;` duplicado** en la función `SSLVerifySignedServerKeyExchange`.
+
+```c
+if ((err = SSLHashSHA1.update(&hashCtx, &signedParams)) != 0)
+  goto fail;
+  goto fail;          // ← línea duplicada: SIEMPRE se ejecuta
+... otras comprobaciones (¡la verificación de la firma!) ...
+fail:
+  ... liberar búferes (limpieza) ...
+  return err;         // err vale 0 = "sin error"
+```
+
+1. **La sangría engaña**: parece que el segundo `goto fail;` está dentro del `if`, pero como el `if` **no tiene llaves**, solo afecta a la primera línea.
+2. El segundo `goto fail;` se ejecuta **siempre** y **se salta** el código vital que verificaba la firma.
+3. En ese punto `err` vale **0** ("sin error") → la función devuelve **éxito**.
+4. Resultado: se aceptaban como válidas **firmas válidas e inválidas**, es decir, **certificados inválidos** → se podía suplantar un servidor (ataque de intermediario sobre HTTPS). Un desastre que comprometía totalmente la seguridad.
+
+```mermaid
+flowchart TD
+    A["if (falla el hash) goto fail;"] --> B["goto fail;  (duplicado, siempre)"]
+    B --> C["fail: return err  (err = 0)"]
+    A -.->|"nunca se llega"| D["Verificar la firma del servidor"]
+    C --> E["'Firma correcta' aunque sea falsa"]
+```
+
+**Lecciones:**
+- **Usa siempre llaves** en `if`, aunque tengan una sola línea (y formateadores/linters que avisen de código inalcanzable o sangría engañosa).
+- Haz que el **valor por defecto sea el fallo** (*fail closed*): una función de verificación debería devolver "error" salvo que **todas** las comprobaciones pasen.
+- **Pruebas negativas**: según Wheeler (*The Apple goto fail vulnerability: lessons learned*, 2020), un conjunto de **pruebas automatizadas** lo habría detectado fácilmente (bastaba una prueba con un certificado inválido que debía ser **rechazado**).
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -792,3 +833,4 @@ execFile('convert', [entrada, salida], (err) => {
 - Unix: un nombre de archivo es cualquier secuencia de bytes sin `\0` ni `/`: puede tener espacios, saltos de línea, *escapes*, bytes no UTF-8 o empezar por `-`. Usa `./*.pdf` en vez de `*.pdf`, y neutraliza los caracteres de control al mostrar o guardar rutas.
 - Abre archivos sin TOCTOU (abrir directamente, `O_EXCL`/`wx`, APIs de temporales). Prepárate para enlaces duros y symlinks: no asumas que lo de un directorio es de su dueño, suelta privilegios, usa `O_NOFOLLOW`, bit sticky y `protected_symlinks`. VestaCP (CVE-2021-30463, CWE-59): un symlink en el home del usuario le dio el secreto del admin.
 - Llama a APIs pensadas para programas, no a interfaces para humanos (tienen escapes y valores por defecto "adivinados"); y si haces una app interactiva, ofrece también una API. Comprueba siempre los errores: si algo falla con datos no confiables, no sigas como si hubiera funcionado.
+- Manejo de errores: un fallo aquí puede anular la seguridad en silencio. "goto fail" de Apple (CVE-2014-1266): un `goto` duplicado sin llaves saltaba la verificación de firmas y devolvía éxito. Usa llaves, falla por defecto y escribe pruebas negativas.
