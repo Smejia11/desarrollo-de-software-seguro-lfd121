@@ -912,6 +912,52 @@ await fetch(u, { redirect: 'error' });   // y no seguir redirecciones hacia otro
 
 > SSRF: [CWE-918](https://cwe.mitre.org/data/definitions/918.html); **#10 del OWASP Top 10 de 2021**, #24 del CWE Top 25 de 2021 (#30 en 2019).
 
+## Política del mismo origen y CORS
+
+Cuando el navegador recibe un HTML, ese HTML puede **referirse libremente** a imágenes, vídeos, hojas de estilo CSS y scripts, y el navegador intentará obtenerlos y usarlos **vengan del sitio que vengan**.
+
+Pero cuando el navegador **ejecuta un script** (JavaScript), sería peligroso dejar que ese script **interactúe libremente con cualquier sitio**: un script malicioso podría **enviar datos privados** a otro sitio a escondidas, o **atacar** otros sitios (explotar vulnerabilidades, lanzar un DDoS…).
+
+### Política del mismo origen (*same-origin policy*)
+
+Para evitarlo, los navegadores aplican a los programas JavaScript del cliente la **política del mismo origen**: solo pueden **interactuar con el mismo origen** (incluido **leer** sus recursos). Así los scripts no confiables quedan **aislados** y no pueden leer ni enviar datos entre sitios.
+
+El **origen** de una URL es la combinación de **protocolo + puerto + host**:
+
+| URL | Origen | ¿Mismo origen que `https://example.com/foo`? |
+| --- | --- | --- |
+| `https://example.com/bar` | (https, 443, example.com) | ✅ Sí: solo cambia la ruta |
+| `http://example.com/foo` | (http, 80, example.com) | ❌ Distinto protocolo |
+| `https://example.com:8443/foo` | (https, 8443, example.com) | ❌ Distinto puerto |
+| `https://api.example.com/foo` | (https, 443, api.example.com) | ❌ Distinto host (los subdominios cuentan) |
+
+El objetivo es **aislar los documentos potencialmente maliciosos** (Mozilla, *Same-origin policy*).
+
+### CORS: relajar la política de forma controlada
+
+La política del mismo origen evita muchos problemas, pero a veces es **demasiado estricta** (p. ej. tu frontend en `app.mi-empresa.com` llama a tu API en `api.mi-empresa.com`). Un sitio puede **permitir expresamente** que JavaScript de **otros orígenes** interactúe con él usando **CORS** (*Cross-Origin Resource Sharing*):
+
+- **Útil**, porque relaja las restricciones de la política del mismo origen.
+- **Peligroso** si se usa mal: puede **abrir vulnerabilidades**.
+- Especificado en detalle en la especificación **WHATWG Fetch**; Mozilla tiene un buen resumen.
+
+**Cómo funciona, en resumen:**
+
+- El **servidor declara** qué **otros orígenes** pueden acceder a qué **recursos (URLs)** y con qué **verbos HTTP** (`GET`, `POST`, `DELETE`…).
+- El **navegador pide** esa información y la usa para decidir si el JavaScript del cliente puede hacer la petición entre orígenes.
+- Se intercambia mediante **cabeceras HTTP** adicionales (`Origin`, `Access-Control-Allow-Origin`, `Access-Control-Allow-Methods`…).
+- Se usa en las peticiones entre orígenes de **`XMLHttpRequest`** y **`fetch`**, entre otros casos.
+
+```http
+GET /api/datos HTTP/1.1
+Origin: https://app.mi-empresa.com
+
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: https://app.mi-empresa.com
+```
+
+> CORS es potente, pero conceder un acceso **amplio o demasiado permisivo** puede exponer sin querer **datos o funciones sensibles**.
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -934,3 +980,4 @@ await fetch(u, { redirect: 'error' });   // y no seguir redirecciones hacia otro
 - Redirección abierta (CWE-601): redirigir a una URL que da el usuario facilita el phishing. Evítalo; si no, mapea ids a destinos propios, permite solo rutas locales (sin `//` ni `\`) o usa una lista blanca de hosts. Cuidado también con los forwards internos.
 - Tabnapping: un `target` con nombre propio (o `window.open` con nombre) hacia un sitio no confiable le da `window.opener`, y puede redirigir tu pestaña a una copia falsa. Usa `rel="noopener"`. `_blank`, `_self`, `_parent` y `_top` ya están protegidos; `noreferrer` solo hace falta si relajas la política de referrer.
 - SSRF (CWE-918, A10 OWASP 2021): si el servidor pide una URL que controla el usuario, este puede usar otro esquema (`file:`, `gopher:`), otro host (localhost, metadatos de la nube), puertos y codificaciones raras. Construye URLs con lo mínimo: solo `https:`, sin puerto ni usuario, lista blanca de hosts (o mapear ids), sin seguir redirecciones.
+- Política del mismo origen: el JS solo puede leer recursos de su mismo origen (protocolo + puerto + host). CORS permite relajarla declarando en cabeceras qué orígenes y métodos se aceptan; bien configurado es útil, demasiado permisivo expone datos.
