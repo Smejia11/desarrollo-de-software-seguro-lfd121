@@ -811,6 +811,58 @@ flowchart TD
 - Haz que el **valor por defecto sea el fallo** (*fail closed*): una función de verificación debería devolver "error" salvo que **todas** las comprobaciones pasen.
 - **Pruebas negativas**: según Wheeler (*The Apple goto fail vulnerability: lessons learned*, 2020), un conjunto de **pruebas automatizadas** lo habría detectado fácilmente (bastaba una prueba con un certificado inválido que debía ser **rechazado**).
 
+### Códigos de retorno
+
+Uno de los mecanismos más comunes: un **único valor** que es o bien el resultado de la función o bien una **señal de error**. Ejemplos: "si va bien devuelve 0..INT_MAX, si falla devuelve -1", o "si va bien devuelve un puntero, si falla `NULL`". A veces no se devuelve nada útil y el valor solo indica si hubo error. Es lo habitual en **C**, pero se usa en muchos otros lenguajes.
+
+> Al diseñar, asegúrate de que el código que indica error **no pueda confundirse con un valor legítimo**.
+
+**Problemas con el tiempo y el mantenimiento:**
+
+| Problema | Por qué |
+| --- | --- |
+| **Hay que comprobar cada valor de retorno** | Es fácil **olvidarse** |
+| **Cada función usa un valor distinto para el error** | 0, negativos, `INT_MAX`, `NULL` u otro valor especial |
+| **Si se añaden tipos de error nuevos** | Hay que revisar **todas** las llamadas para ver si los manejan bien |
+| **Se mezcla la lógica funcional con la de errores** | Código más complejo, más errores y más riesgo de **no liberar recursos** |
+
+> Son simples, pero facilitan errores sutiles, sobre todo en bases de código grandes o longevas.
+
+**Recomendaciones:**
+
+- En la mayoría de lenguajes, al **diseñar una interfaz** es mejor usar otro mecanismo, como **excepciones**.
+- En **C portable** no es práctico (C no tiene un mecanismo estándar de excepciones). Entonces, **mueve el manejo de errores al final de la función**: separa el manejo de errores de la lógica y facilita liberar bien los recursos. Lo explica la **guía de estilo del kernel de Linux**.
+
+```c
+int procesar(const char *ruta) {
+    int ret = -1;
+    char *buf = NULL;
+    FILE *f = fopen(ruta, "r");
+    if (!f) goto out;
+
+    buf = malloc(4096);
+    if (!buf) goto out_close;
+
+    if (fread(buf, 1, 4096, f) == 0) goto out_free;
+    ret = 0;                       /* éxito */
+
+out_free:
+    free(buf);
+out_close:
+    fclose(f);
+out:
+    return ret;                    /* por defecto, error */
+}
+```
+
+- **Al usar una interfaz con códigos de retorno, compruébalos siempre** que un fallo pueda acabar en vulnerabilidad.
+
+**Caso real: los RNG de IoT (DEF CON 2021).** Se descubrió que unos **35.000 millones de dispositivos IoT** tenían vulnerabilidades graves por una **generación de números aleatorios criptográficos inadecuada**:
+- en parte porque los desarrolladores llamaban **directamente al generador de números aleatorios por hardware** (no debían hacerlo);
+- y, más grave aún, porque **ignoraban los códigos de error** que devolvía. Cuando el generador fallaba, el programa seguía usando un búfer sin llenar (o con ceros) como si fueran números aleatorios → **claves predecibles**.
+
+Fuente: *You're Doing IoT RNG*, Dan Petro y Allan Cecil (Bishop Fox, DEF CON 2021). La generación de números aleatorios criptográficos se verá más adelante.
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -834,3 +886,4 @@ flowchart TD
 - Abre archivos sin TOCTOU (abrir directamente, `O_EXCL`/`wx`, APIs de temporales). Prepárate para enlaces duros y symlinks: no asumas que lo de un directorio es de su dueño, suelta privilegios, usa `O_NOFOLLOW`, bit sticky y `protected_symlinks`. VestaCP (CVE-2021-30463, CWE-59): un symlink en el home del usuario le dio el secreto del admin.
 - Llama a APIs pensadas para programas, no a interfaces para humanos (tienen escapes y valores por defecto "adivinados"); y si haces una app interactiva, ofrece también una API. Comprueba siempre los errores: si algo falla con datos no confiables, no sigas como si hubiera funcionado.
 - Manejo de errores: un fallo aquí puede anular la seguridad en silencio. "goto fail" de Apple (CVE-2014-1266): un `goto` duplicado sin llaves saltaba la verificación de firmas y devolvía éxito. Usa llaves, falla por defecto y escribe pruebas negativas.
+- Códigos de retorno: fáciles de olvidar, cada función usa un valor distinto, se mezclan con la lógica. Prefiere excepciones; en C, manejo de errores al final de la función (estilo kernel Linux). Comprueba siempre los retornos: los RNG de IoT ignoraban errores → claves predecibles en ~35.000 millones de dispositivos.
