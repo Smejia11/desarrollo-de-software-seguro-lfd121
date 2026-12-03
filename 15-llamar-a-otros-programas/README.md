@@ -664,6 +664,79 @@ const seguro = nombre.replace(/[\x00-\x1f\x7f]/g, (c) => `\\x${c.charCodeAt(0).t
 logger.info({ archivo: seguro }, 'Archivo procesado');
 ```
 
+## Abrir archivos de forma segura y seguir enlaces
+
+Una vez tienes una ruta, normalmente quieres hacer algo con ella, como **abrir** el archivo.
+
+### Evitar condiciones de carrera (TOCTOU)
+
+Como se vio en "Cuidado con las condiciones de carrera" (capítulo 4), abre los archivos de forma que **no haya TOCTOU** (*time-of-check time-of-use*):
+
+- **Abre el archivo directamente** en lugar de preguntar antes si el acceso está permitido (puede cambiar entre la comprobación y el uso).
+- Usa la opción **`x`** u **`O_EXCL`** si quieres exigir que el archivo **se cree nuevo** (falla si ya existe).
+- Para **archivos temporales**, usa interfaces pensadas para crearlos de forma segura.
+
+```js
+const fs = require('node:fs/promises');
+// ❌ TOCTOU: entre access() y writeFile() el atacante puede poner un symlink
+await fs.access(ruta).catch(() => fs.writeFile(ruta, datos));
+// ✅ Crear en exclusiva: falla si ya existe (incluido un symlink)
+await fs.writeFile(ruta, datos, { flag: 'wx' });
+// ✅ Temporales: directorio único con nombre aleatorio
+const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'app-'));
+```
+
+Si tu software puede abrir un objeto del sistema de archivos (incluido un directorio) que **controle un atacante**, prepárate: una forma de que ocurra es la **resolución incorrecta de enlaces**.
+
+### Enlaces duros y simbólicos
+
+La mayoría de sistemas operativos los soportan, pero muchos desarrolladores no los conocen o no los tienen en cuenta.
+
+| Tipo | Qué es |
+| --- | --- |
+| **Enlace duro** (*hard link*) | **Otro nombre** que apunta **exactamente al mismo objeto** del sistema de archivos, con el mismo dueño y los mismos permisos |
+| **Enlace simbólico** (*symlink* o *soft link*) | Un archivo especial que contiene una **referencia (ruta absoluta o relativa)** a otro archivo o directorio. Al abrirlo, se **redirige** a la ruta referenciada |
+
+Son muy útiles, pero si un atacante puede crearlos en algo que tu aplicación vaya a abrir, se convierten en un problema.
+
+### Manejar los enlaces con seguridad
+
+- **No asumas que todos los archivos de un directorio son del dueño del directorio.**
+- Si tu programa tiene **privilegios elevados**, quizá debas **soltarlos temporalmente** antes de tocar el sistema de archivos.
+- En sistemas tipo Unix puedes abrir con **`O_NOFOLLOW`**: no sigue symlinks en el **último componente** de la ruta (el *basename*), **solo en ese**. En algunos lenguajes requiere pasos extra (en Node: `fs.constants.O_NOFOLLOW`).
+- **Windows** moderno también soporta enlaces duros y simbólicos, pero crearlos suele requerir **privilegios elevados** (administrador o modo desarrollador), así que son menos habituales como vía de ataque. Aun así hay vulnerabilidades, porque usuarios privilegiados pueden crearlos y algunas aplicaciones no los manejan bien.
+
+### Endurecer sistemas tipo Unix
+
+Dos medidas comunes (no frenan todos los ataques):
+
+| Medida | Qué hace |
+| --- | --- |
+| **Bit *sticky*** en todo directorio escribible por varios usuarios | Restringe los cambios en un directorio compartido: en Linux, solo el **dueño del archivo**, el **dueño del directorio** o **root** pueden renombrar o borrar un archivo (normalmente, cualquiera con permiso de escritura en el directorio podría). Suele estar ya activo en `/tmp`, pero **hay que activarlo a mano** en directorios compartidos nuevos (`chmod +t dir`) |
+| **"Protected sticky symlinks"** (`protected_symlinks`) | Un symlink solo se sigue si está **fuera** de un directorio sticky escribible por todos, si el **UID del symlink y del proceso coinciden**, o si el **dueño del directorio** coincide con el del symlink. Activado por defecto en muchas distribuciones (Ubuntu, Fedora, RHEL) |
+
+### Caso real: VestaCP ([CVE-2021-30463](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2021-30463))
+
+**VestaCP** es un panel de control de hosting de código abierto (gestionar dominios, instalar aplicaciones, crear correos, subir archivos web). Hasta la versión **0.9.8-24** permitía **escalar privilegios** creando symlinks a archivos sin permiso.
+
+**El problema de fondo:** VestaCP asumía que todo lo que había dentro del directorio *home* del usuario (directa o indirectamente) **era del usuario y lo controlaba él**. Con enlaces duros y simbólicos, eso no es cierto.
+
+El ataque:
+1. En su directorio web, el atacante crea una carpeta con el nombre del dominio a atacar (p. ej. `pwned.pwn`) y dentro otra llamada `public_xhtml`.
+2. Dentro de `public_xhtml` crea un **symlink** al archivo que quiere leer: el `user.conf` de la cuenta **admin**, con su secreto de login.
+3. En `pwned.pwn` crea también symlinks a carpetas a las que no tiene acceso (`/usr/local/vesta/data/users` y `.../users/admin`).
+4. Crea el dominio `pwned.pwn` desde la URL `/add/web` de VestaCP. El panel, con sus privilegios, **sigue los symlinks**.
+5. El atacante lee el `user.conf` del admin y **puede cambiar la contraseña del administrador**.
+
+```mermaid
+flowchart LR
+    A["Atacante crea symlink<br/>public_xhtml/pwn.pwn"] --> B["→ /usr/local/vesta/data/users/admin/user.conf"]
+    B --> C["VestaCP (privilegiado)<br/>sigue el enlace"]
+    C --> D["El atacante lee el secreto del admin<br/>y le cambia la contraseña"]
+```
+
+> Seguimiento de enlaces: [CWE-59](https://cwe.mitre.org/data/definitions/59.html) (*Improper Link Resolution Before File Access*), #31 del CWE Top 25 de 2021.
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -684,3 +757,4 @@ logger.info({ archivo: seguro }, 'Archivo procesado');
 - Path traversal (CWE-22, #8 en 2021): `../` en la entrada sale del directorio permitido. Defensa: lista blanca sin `.`, `/`, `~`, `\`; o resolver a ruta absoluta normalizada y comprobar que sigue dentro de la raíz. SaltStack (CVE-2020-11652): `..` sin sanear → ejecución de comandos en flotas enteras.
 - Windows: rutas que cambian según la API (`\\.\`, `C:`, UNC), separadores `\` y `/`, y nombres reservados (`CON`, `NUL`, `COM1`, `LPT1`…, también con extensión y otros creados por drivers) que apuntan a dispositivos. No acabes nombres en espacio o punto.
 - Unix: un nombre de archivo es cualquier secuencia de bytes sin `\0` ni `/`: puede tener espacios, saltos de línea, *escapes*, bytes no UTF-8 o empezar por `-`. Usa `./*.pdf` en vez de `*.pdf`, y neutraliza los caracteres de control al mostrar o guardar rutas.
+- Abre archivos sin TOCTOU (abrir directamente, `O_EXCL`/`wx`, APIs de temporales). Prepárate para enlaces duros y symlinks: no asumas que lo de un directorio es de su dueño, suelta privilegios, usa `O_NOFOLLOW`, bit sticky y `protected_symlinks`. VestaCP (CVE-2021-30463, CWE-59): un symlink en el home del usuario le dio el secreto del admin.
