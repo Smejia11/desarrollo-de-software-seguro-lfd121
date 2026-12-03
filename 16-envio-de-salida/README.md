@@ -98,8 +98,62 @@ res.type('application/json; charset=utf-8');   // Express: res.json() ya lo hace
 
 En general, a menudo hay que **escapar la salida** para que ningún dato influido por un atacante pueda convertirse en un ataque. Una de las vulnerabilidades web más comunes, el **Cross-Site Scripting (XSS)**, trata justamente de **no enviar la salida correctamente**, en particular de **no escaparla bien**. Es el tema de la siguiente lección.
 
+## Cross-Site Scripting (XSS)
+
+Una de las vulnerabilidades más comunes en aplicaciones web. En un ataque **XSS**, el atacante intenta **engañar al navegador** para que haga algo malicioso (normalmente **ejecutar código malicioso**), insertando información en una página o aplicación web legítima que el navegador **interpreta mal** como una acción maliciosa.
+
+- Siempre se abrevia **XSS**, porque **CSS** ya significa otra cosa (*Cascading Style Sheets*).
+- Es especialmente común en sitios que permiten **comentarios de usuarios**, porque son una vía fácil para meter la información maliciosa.
+
+### Cómo funciona
+
+El problema de fondo: el navegador (el cliente) tiene que **suponer que todo lo que recibe lo quiso enviar el servidor**. Pero si el servidor genera esos datos **combinando datos constantes suyos con datos del atacante** sin sanearlos bien, la combinación puede volverse maliciosa, y el navegador la ejecuta obedientemente.
+
+```js
+// ❌ El servidor mete un string del usuario en el HTML sin escapar
+res.send(`<p>Hola, ${req.query.nombre}</p>`);
+// nombre = <script>do_something_malicious();</script>
+// → el navegador de la víctima ejecuta do_something_malicious()
+```
+
+> En el XSS, el sistema **atacado** es el **navegador**, pero la **causa** es código incorrecto en **quien envía los datos** al navegador (el servidor o la propia aplicación web).
+
+Con XSS el atacante puede robar cookies de sesión sin `HttpOnly` o tokens guardados en `localStorage`, actuar en nombre de la víctima, modificar la página (formularios de login falsos), etc.
+
+### Los tres patrones comunes
+
+| Patrón | Dónde vive el dato malicioso | Ejemplo |
+| --- | --- | --- |
+| **Persistente** (*stored*) | Se **guarda en la base de datos** y se recupera después | El atacante publica un comentario con un script; cuando otro usuario ve los comentarios, su navegador lo ejecuta |
+| **Reflejado** (*reflected*) | El navegador de la víctima lo **envía al servidor** (normalmente **en la URL**) y el servidor lo **devuelve de inmediato** | Un enlace como `https://sitio.com/buscar?q=<script>...</script>` que la página muestra "Resultados para: ..." |
+| **Basado en DOM** (*DOM-based*) | El **cliente se lo envía a sí mismo**: el JavaScript de la página toma datos del ataque y los mete en el **DOM** | `el.innerHTML = location.hash.slice(1)`: el servidor ni siquiera ve el ataque |
+
+```mermaid
+flowchart LR
+    subgraph P["Persistente"]
+        A1["Atacante"] -->|"comentario con script"| S1[("BD")]
+        S1 -->|"página con el script"| V1["Víctima"]
+    end
+    subgraph R["Reflejado"]
+        V2["Víctima (clic en enlace)"] -->|"?q=<script>"| S2["Servidor"]
+        S2 -->|"lo devuelve en la página"| V2
+    end
+    subgraph D["DOM"]
+        V3["Víctima: URL#<img onerror=...>"] -->|"JS de la página: innerHTML"| V3
+    end
+```
+
+Entender cómo ocurren facilita **no crear las condiciones** para que funcionen.
+
+| Fuente | Posición |
+| --- | --- |
+| OWASP Top 10 | **#7** en 2017; en 2021 forma parte del **#3 (Inyección)** |
+| CWE Top 25 | **#2** en 2019 y en 2021 |
+| CWE | [CWE-79](https://cwe.mitre.org/data/definitions/79.html): neutralización incorrecta de la entrada durante la generación de páginas web |
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
 - Muestra lo mínimo al usuario no confiable: sin versión antes del login, sin decir por qué falló el login, contraseñas ocultas, sin comentarios en el código enviado.
 - Protégete de clientes lentos (timeouts, libera locks antes de responder), respeta que GET/HEAD no cambian nada, y declara siempre el tipo MIME y el charset (UTF-8).
+- XSS (CWE-79, #2 del Top 25): datos del atacante mezclados sin escapar en la salida que el navegador ejecuta. Se ataca al navegador, pero la culpa es de quien genera la página. Tres tipos: persistente (BD), reflejado (URL → respuesta) y basado en DOM (el propio JS del cliente).
