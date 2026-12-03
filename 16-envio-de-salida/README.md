@@ -846,6 +846,71 @@ Puede que veas guías antiguas que recomiendan `rel="noreferrer"`:
 
 Referencia histórica: *Security Vulnerability and Browser Performance Impact of Target="_blank"*, Darren Sim (2019).
 
+## URLs no confiables y SSRF
+
+Una **URL** (*Uniform Resource Locator*) identifica un recurso web **por su ubicación**. Técnicamente es un tipo de **URI** (*Uniform Resource Identifier*), pero aquí se usan como sinónimos.
+
+Según la **RFC 3986**:
+
+```text
+URI:        scheme:[//authority]path[?query][#fragment]
+authority:  [userinfo@]host[:port]
+```
+
+```text
+https://usuario:clave@api.ejemplo.com:8443/v1/datos?id=7#parte
+└─┬─┘   └─────┬─────┘ └──────┬──────┘ └┬─┘└───┬───┘ └┬─┘ └─┬─┘
+scheme     userinfo        host       port   path   query fragment
+```
+
+A veces los usuarios no confiables te dan datos que quieres **usar como URL** (o convertir en una) para pedir más información. Es peligroso: **las URLs son muy potentes** y el atacante puede intentar explotar cualquiera de sus capacidades:
+
+| Parte | Qué puede hacer el atacante |
+| --- | --- |
+| **scheme** | No tiene por qué ser `https:`: puede ser `file:` (leer un archivo local) o algo raro como `gopher:`. Truco: pedir un esquema (como `gopher:`) a un servicio que habla **otro protocolo**; la confusión puede permitir un ataque (p. ej. mandar comandos a Redis o SMTP) |
+| **host** | Puede no ser el esperado: **cualquier otro equipo**, o **el propio servidor** que hace la petición (`localhost`, `127.0.0.1`, `169.254.169.254`: los metadatos de la nube) |
+| **userinfo / port** | Puede incluir un usuario y/o un **puerto**: con el puerto puede pedir una conexión a **cualquier puerto** de un equipo (escaneo de la red interna) |
+| **codificación** | Una URL puede **codificar caracteres** de muchas formas para cualquiera de estos datos (`%2e`, IPs en decimal o hexadecimal…) |
+
+```js
+new URL('https://2130706433/');   // hostname: '2130706433' → muchas librerías la resuelven como 127.0.0.1
+new URL('https://0x7f.1/');       // otra forma de escribir 127.0.0.1
+```
+
+Si se engaña a un **servidor** para que pida una URL mal comprobada, se llama **falsificación de peticiones del lado del servidor** (***server-side request forgery*, SSRF**). Es el **A10 de OWASP 2021** que vimos en el curso de OWASP.
+
+> Los SSRF suelen funcionar porque los servidores **confían en las URLs más de lo que deberían**. Trata toda URL no confiable como **potencialmente peligrosa**, aunque parezca inofensiva.
+
+### Solución
+
+- **Limita al máximo cómo construyes** cualquier URL que pidas.
+- Si es posible, **no uses datos no confiables** para crearlas.
+- Si no hay más remedio (pasa a menudo), **limita al máximo** las URLs que se pueden construir y asegúrate de que **solo se puedan construir URLs seguras**. Hoy, en muchos casos:
+  - un **único esquema** (`https:`);
+  - **sin** puertos ni usuarios;
+  - **lista blanca de hosts**.
+
+```js
+const HOSTS = new Set(['api.proveedor.com', 'cdn.proveedor.com']);
+
+function urlSegura(texto) {
+  let u;
+  try { u = new URL(texto); } catch { return null; }
+  if (u.protocol !== 'https:') return null;            // solo https
+  if (u.username || u.password || u.port) return null; // sin userinfo ni puerto
+  if (!HOSTS.has(u.hostname)) return null;             // lista blanca de hosts
+  return u;
+}
+
+const u = urlSegura(req.body.webhook);
+if (!u) return res.status(400).json({ error: 'URL no permitida' });
+await fetch(u, { redirect: 'error' });   // y no seguir redirecciones hacia otros hosts
+```
+
+> Mejor aún: que el usuario elija un **id** y el servidor lo traduzca a una URL propia (como con las redirecciones abiertas). Defensa en profundidad: bloquear en la red (egress) el acceso del servidor a direcciones internas y a `169.254.169.254`.
+
+> SSRF: [CWE-918](https://cwe.mitre.org/data/definitions/918.html); **#10 del OWASP Top 10 de 2021**, #24 del CWE Top 25 de 2021 (#30 en 2019).
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -867,3 +932,4 @@ Referencia histórica: *Security Vulnerability and Browser Performance Impact of
 - CSRF: otra web hace que el navegador del usuario envíe una petición a tu sitio con su sesión, y el servidor la cree intencionada. Es lo contrario del XSS: XSS engaña al cliente, CSRF engaña al servidor.
 - Redirección abierta (CWE-601): redirigir a una URL que da el usuario facilita el phishing. Evítalo; si no, mapea ids a destinos propios, permite solo rutas locales (sin `//` ni `\`) o usa una lista blanca de hosts. Cuidado también con los forwards internos.
 - Tabnapping: un `target` con nombre propio (o `window.open` con nombre) hacia un sitio no confiable le da `window.opener`, y puede redirigir tu pestaña a una copia falsa. Usa `rel="noopener"`. `_blank`, `_self`, `_parent` y `_top` ya están protegidos; `noreferrer` solo hace falta si relajas la política de referrer.
+- SSRF (CWE-918, A10 OWASP 2021): si el servidor pide una URL que controla el usuario, este puede usar otro esquema (`file:`, `gopher:`), otro host (localhost, metadatos de la nube), puertos y codificaciones raras. Construye URLs con lo mínimo: solo `https:`, sin puerto ni usuario, lista blanca de hosts (o mapear ids), sin seguir redirecciones.
