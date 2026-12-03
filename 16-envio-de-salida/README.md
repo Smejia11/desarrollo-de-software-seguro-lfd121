@@ -718,6 +718,65 @@ En cierto modo, el CSRF es **lo contrario** del XSS:
 
 > **El XSS engaña a los clientes; el CSRF engaña a los servidores.**
 
+## Redirecciones abiertas (*open redirect*)
+
+Una aplicación web **no debe aceptar una entrada controlada por el usuario que indique un enlace a otro servidor** y luego, **sin controles estrictos**, usarla para **redirigir**. Si lo hace, tiene una **redirección abierta**.
+
+**Ejemplo** (basado en CWE-601): el servidor tiene una ruta `/redirect` que acepta un parámetro `url=` y simplemente redirige a ese valor. El atacante crea:
+
+```html
+<a href="https://bank.example.com/redirect?url=https://attacker.example.net">Haz clic para iniciar sesión</a>
+```
+
+- Al ver el enlace, el usuario cree que va a un dominio de confianza (`bank.example.com`), y técnicamente **es así**…
+- …pero una vez hace clic, ese dominio de confianza lo **redirige en silencio** a un dominio **no confiable y potencialmente peligroso** (`attacker.example.net`), p. ej. una copia del login del banco.
+- Hace el **phishing** mucho más convincente: el usuario cree que está tratando con un sitio de confianza.
+
+> Los usuarios casi nunca vuelven a mirar la barra de direcciones tras hacer clic. El diseño de seguridad **no debe depender** de que usuarios ocupados noten cambios sutiles en a dónde han sido redirigidos.
+
+**Problema relacionado: los *forwards*.** La aplicación envía la petición a **otra parte de la misma aplicación**, y puede tratarla por error como una **petición interna** en vez de reconocer que viene de un usuario externo, dándole **privilegios que no le corresponden**.
+
+### Recomendaciones de OWASP
+
+Del *OWASP Unvalidated Redirects and Forwards Cheat Sheet*:
+
+1. **Evitar** usar redirecciones y *forwards*.
+2. Si se usan, **no permitir la URL como entrada del usuario** para el destino.
+3. Donde sea posible, que el usuario dé un **nombre corto, ID o token** que el servidor **traduce** a la URL completa de destino.
+   - Es la **mayor protección** contra la manipulación de la URL.
+   - Cuidado con no crear una vulnerabilidad de **enumeración** (que recorriendo IDs se descubran todos los destinos posibles).
+4. Si no se puede evitar la entrada del usuario, asegurar que el valor es **válido**, **apropiado** para la aplicación y **autorizado** para ese usuario.
+5. **Sanear** la entrada con una **lista de URLs de confianza** (lista de hosts o una regex), con enfoque de **lista blanca**, nunca lista negra.
+
+```js
+// ❌ Redirección abierta
+app.get('/redirect', (req, res) => res.redirect(req.query.url));
+
+// ✅ Opción 1: mapear un id a destinos propios (lo más seguro)
+const DESTINOS = { perfil: '/perfil', ayuda: '/ayuda', docs: 'https://docs.mi-empresa.com' };
+app.get('/redirect', (req, res) => {
+  const destino = DESTINOS[req.query.to];
+  if (!destino) return res.status(400).end();
+  res.redirect(destino);
+});
+
+// ✅ Opción 2: solo rutas relativas del propio sitio (p. ej. ?next= tras el login)
+function esRutaLocal(next) {
+  return typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\');
+}
+res.redirect(esRutaLocal(req.query.next) ? req.query.next : '/');
+
+// ✅ Opción 3: lista blanca de hosts
+const HOSTS = new Set(['docs.mi-empresa.com', 'blog.mi-empresa.com']);
+const u = new URL(req.query.url);                    // lanza si no es una URL válida
+if (u.protocol !== 'https:' || !HOSTS.has(u.hostname)) return res.status(400).end();
+res.redirect(u.href);
+```
+
+> Ojo: `//attacker.example.net` (URL relativa al protocolo) y `/\attacker.example.net` también llevan a otro dominio: por eso la comprobación de "ruta local" descarta `//` y `\`.
+
+> Redirección abierta: [CWE-601](https://cwe.mitre.org/data/definitions/601.html), #37 del CWE Top 25 en 2021 (#32 en 2019).
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -737,3 +796,4 @@ En cierto modo, el CSRF es **lo contrario** del XSS:
 - HTTP no tiene estado; las cookies permiten implementar sesiones de login (el periodo entre iniciar y cerrar sesión).
 - Sesiones seguras: session id de ≥128 bits de un CSPRNG (no `Math.random()`), por HTTPS con `Secure` y `HttpOnly`; id nuevo en cada login (contra session fixation, CWE-384); logout que invalide en el servidor y borre la cookie; expiración por inactividad.
 - CSRF: otra web hace que el navegador del usuario envíe una petición a tu sitio con su sesión, y el servidor la cree intencionada. Es lo contrario del XSS: XSS engaña al cliente, CSRF engaña al servidor.
+- Redirección abierta (CWE-601): redirigir a una URL que da el usuario facilita el phishing. Evítalo; si no, mapea ids a destinos propios, permite solo rutas locales (sin `//` ni `\\`) o usa una lista blanca de hosts. Cuidado también con los forwards internos.
