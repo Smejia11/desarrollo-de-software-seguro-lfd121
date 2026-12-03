@@ -597,6 +597,38 @@ app.get('/files/:name', (req, res) => {
 
 > Path traversal: [CWE-22](https://cwe.mitre.org/data/definitions/22.html), **#8** del CWE Top 25 en 2021 (#10 en 2019).
 
+## Rutas en Windows: especialmente difíciles
+
+Las rutas de Windows pueden ser **muy difíciles de manejar con seguridad**:
+
+- Su interpretación **cambia según la versión de Windows y la API** usada. Muchas llamadas usan `CreateFile`, que admite el prefijo **`\\.\`** e interpreta las rutas distinto que otras llamadas que no lo usan.
+- `letra:` (como `C:`) y `\\servidor\recurso...` (rutas UNC) tienen **significado especial**.
+
+### Nombres reservados
+
+Lo más traicionero: hay **nombres de archivo reservados** (de dispositivos), cuya forma depende de la API y de la configuración local. Los integrados son:
+
+`CON`, `PRN`, `AUX`, `NUL`, `COM1`…`COM9`, `LPT1`…`LPT9`
+
+- Peor aún: **los drivers pueden crear más nombres reservados**, así que **no puedes saber de antemano** cuáles lo están.
+- **Evita crear archivos con nombres reservados, con o sin extensión.** Si el atacante logra que el programa lea o escriba `com1.txt`, según la API puede acabar leyendo o escribiendo **en un dispositivo** en vez de en un archivo.
+- Aquí incluso **simples caracteres alfanuméricos** pueden causar un desastre y comportarse como **metacaracteres**. Es raro: normalmente los alfanuméricos son seguros.
+
+### Separadores y rarezas
+
+- Windows acepta **`/`** como separador, pero por convención usa **`\`** (incómodo, porque `\` se usa mucho como carácter de escape). Una lista negra que solo bloquee `../` no sirve: también existe `..\`.
+- **No termines un nombre de archivo o carpeta con espacio ni con punto**: el sistema de archivos puede permitirlo, pero la shell y la interfaz de Windows en general no.
+
+> Por los nombres reservados, las diferencias entre APIs y estos comportamientos raros, **un nombre que parece inofensivo puede ni siquiera interpretarse como un archivo**.
+
+```js
+// Rechazar nombres reservados de Windows (con o sin extensión) además de la lista blanca
+const RESERVADOS = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+if (RESERVADOS.test(name) || /[ .]$/.test(name)) return res.status(400).end();
+```
+
+Más detalles: la documentación de Microsoft [*Naming Files, Paths, and Namespaces*](http://msdn.microsoft.com/en-us/library/aa365247.aspx).
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -615,3 +647,4 @@ app.get('/files/:name', (req, res) => {
 - Cualquier formato con metacaracteres o intérprete (JSON, YAML, XML, LDAP, plantillas…) puede sufrir inyección: usa APIs que escapen solas (`JSON.stringify`, no armar JSON a mano). EL injection (CWE-917): expresiones evaluadas dos veces en Spring; pruébalo con `${99999+1}`.
 - Una ruta es una secuencia de bytes (nombres separados por `/` en Unix). Suelen estar controladas en parte por el usuario (claves, archivos subidos, contenedores): trátalas como entrada peligrosa, también por defensa en profundidad.
 - Path traversal (CWE-22, #8 en 2021): `../` en la entrada sale del directorio permitido. Defensa: lista blanca sin `.`, `/`, `~`, `\\`; o resolver a ruta absoluta normalizada y comprobar que sigue dentro de la raíz. SaltStack (CVE-2020-11652): `..` sin sanear → ejecución de comandos en flotas enteras.
+- Windows: rutas que cambian según la API (`\\\\.\\`, `C:`, UNC), separadores `\\` y `/`, y nombres reservados (`CON`, `NUL`, `COM1`, `LPT1`…, también con extensión y otros creados por drivers) que apuntan a dispositivos. No acabes nombres en espacio o punto.
