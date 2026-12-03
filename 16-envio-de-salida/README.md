@@ -327,6 +327,70 @@ res.cookie('session', token, { httpOnly: true, secure: true, sameSite: 'lax' });
 
 Lo ideal es combinar el *auto-escaping* con algo que **limite el daño cuando se comete un error**. En la web existe: la **Content Security Policy (CSP)**, tema de la siguiente unidad.
 
+## Content Security Policy (CSP)
+
+En aplicaciones web, una herramienta muy importante para **limitar el daño** es la **Content Security Policy (CSP)**: le dice al navegador **qué está permitido y qué no** desde el punto de vista de la seguridad.
+
+- **Por sí sola no evita la mayoría de ataques**, pero hace muchas vulnerabilidades **más difíciles de explotar** o **reduce mucho su impacto**.
+- Es una medida de **defensa en profundidad**: si un error de escape se cuela, la CSP puede impedir que el script inyectado se ejecute.
+
+### Cómo se envía
+
+| Forma | Cómo | Valoración |
+| --- | --- | --- |
+| **Cabecera HTTP** | `Content-Security-Policy: ...` (llega **antes** del contenido) | ✅ La mejor |
+| **Elemento `<meta>`** | `<meta http-equiv="Content-Security-Policy" content="...">` | ⚠️ Peor: el navegador **ya empezó** a procesar el HTML. Si no queda otra, ponlo **lo antes posible** en el HTML |
+
+### Controlar qué scripts se ejecutan
+
+Quizá su capacidad más importante: **controlar qué scripts pueden ejecutarse**.
+
+- **Por defecto el navegador ejecuta todos los scripts** que recibe. Terrible si hay un XSS: el atacante cuela código en la página y el navegador de la víctima lo ejecuta.
+- Mejor: **separar el código de los datos y limitar privilegios**, y eso lo hace la CSP.
+
+Una CSP simple que **evita muchísimos ataques**:
+
+```http
+Content-Security-Policy: default-src 'self';
+```
+
+Significa:
+- Los recursos (sobre todo **scripts** y **estilos**) **solo pueden venir del propio sitio** (`'self'`).
+- **No se permiten** scripts ni estilos **en línea** (*inline*: `<script>...</script>`, `onclick="..."`, `style="..."`) **ni `eval`**.
+
+```html
+<!-- Con default-src 'self' -->
+<script src="/js/app.js"></script>         <!-- ✅ archivo del propio sitio -->
+<script>alert(1)</script>                   <!-- ❌ bloqueado: inline -->
+<button onclick="pagar()">Pagar</button>    <!-- ❌ bloqueado: manejador inline -->
+<script src="https://evil.com/x.js"></script> <!-- ❌ bloqueado: otro origen -->
+```
+
+### Por qué obliga a quitar el código en línea
+
+Para aprovecharla al máximo hay que **dejar de usar scripts y estilos en línea**:
+
+- El HTML puede **pedir** archivos JavaScript y CSS externos, pero estos deben estar en **archivos separados**.
+- El HTML sigue pudiendo incluir información que usan scripts y estilos (etiquetas, `class`, `id`), pero **no puede incrustar** scripts ni estilos directamente.
+- **No usar nunca scripts ni estilos en línea** se considera una **buena práctica** y **mejora muchísimo la seguridad**: si se ignoran, un XSS no puede hacer que se use fácilmente un script o estilo no confiable. No evita todos los ataques, pero sí muchos, y dificulta el resto.
+
+```html
+<!-- ❌ -->
+<button onclick="pagar()">Pagar</button>
+<!-- ✅ -->
+<button id="pagar">Pagar</button>
+<script src="/js/pagar.js"></script>   <!-- document.getElementById('pagar').addEventListener('click', pagar) -->
+```
+
+Si una misma CSP es **demasiado restrictiva para todas las páginas**, no pasa nada: usa **la más restrictiva que puedas razonablemente** y relájala **solo donde haga falta**.
+
+```js
+// Express con helmet
+app.use(helmet.contentSecurityPolicy({
+  directives: { defaultSrc: ["'self'"] },
+}));
+```
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -337,3 +401,4 @@ Lo ideal es combinar el *auto-escaping* con algo que **limite el daño cuando se
 - Si tienes que permitir algo de HTML del usuario, usa una lista blanca exacta de etiquetas y atributos con una librería probada (sanitize-html, DOMPurify); hacerlo a mano es muy fácil de hacer mal.
 - Las URLs incrustadas tienen su propio escape: UTF-8 y luego `%hh` para todo byte que no sea `A-Z a-z 0-9 . - * _` (espacio = `%20` o `+`). En JS, `encodeURIComponent`/`URLSearchParams`; y lista blanca de schemes (`http`/`https`) si el usuario controla la URL entera.
 - Sin framework con auto-escaping: wrapper que escape Y escriba en un solo paso. Filtrar la entrada con dureza ayuda pero no basta (O'Malley). `HttpOnly` es un endurecimiento leve. Ninguna medida sola basta: combina auto-escaping con CSP.
+- CSP: defensa en profundidad que limita el daño de un XSS. Envíala como cabecera HTTP (mejor que `<meta>`). `default-src 'self'` solo permite recursos del propio sitio y bloquea scripts/estilos en línea y `eval`, así que saca todo el JS y CSS a archivos aparte. Usa la CSP más restrictiva posible y relájala solo donde haga falta.
