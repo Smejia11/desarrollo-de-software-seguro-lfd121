@@ -629,6 +629,41 @@ if (RESERVADOS.test(name) || /[ .]$/.test(name)) return res.status(400).end();
 
 Más detalles: la documentación de Microsoft [*Naming Files, Paths, and Namespaces*](http://msdn.microsoft.com/en-us/library/aa365247.aspx).
 
+## Rutas en sistemas tipo Unix
+
+Tampoco son fáciles. En la mayoría de sistemas tipo Unix, un nombre de archivo puede ser **cualquier secuencia de bytes que no contenga `\0`** (el terminador) **ni `/`**.
+
+- Mucha gente cree que un nombre de archivo es un **string de caracteres**, pero en realidad es una **secuencia de bytes**: no tiene por qué ser una secuencia de caracteres válida.
+- Lo habitual es interpretarlo como **UTF-8**, pero la mayoría de sistemas **no lo exigen**.
+
+Un nombre de archivo Unix puede contener:
+
+| Puede contener… | Problema |
+| --- | --- |
+| **Espacios** (o solo espacios) | Se parten en varios argumentos si no se entrecomillan |
+| **Caracteres de control** (salto de línea, tabulador, *escape*…) | Rompen logs, CSV o scripts que procesan una ruta por línea, y pueden mandar órdenes a la terminal |
+| **Bytes que no son UTF-8 válido** | Fallos o comportamientos raros al convertirlos a string |
+| **Un `-` inicial** (el marcador de opciones) | El comando lo toma como **opción**, no como archivo |
+
+Algunos problemas son propios de la shell, pero van más allá: por ejemplo, `-` es la marca de opción de muchos comandos y a la vez un comienzo válido de nombre de archivo.
+
+```sh
+# Si un atacante crea un archivo llamado "-rf" en el directorio...
+rm *          # se expande a: rm -rf a.txt b.txt ...  → ¡"-rf" se toma como opción!
+rm ./*        # se expande a: rm ./-rf ./a.txt ...    → ✅ todo son rutas
+```
+
+### Patrones más seguros
+
+- **Antepón `./`** a los *globs* o nombres de archivo para que nunca empiecen por `-`. Si un atacante puede influir en los nombres de un directorio, **no uses `*.pdf`**, usa **`./*.pdf`**.
+- **Cuidado al mostrar o guardar rutas**: pueden contener saltos de línea, tabuladores, **caracteres de escape** (que pueden iniciar **secuencias de control de la terminal**) o secuencias que no son strings válidos. En algunos sistemas, **solo con mostrar** un nombre de archivo se pueden activar controles de la terminal y **ejecutar comandos** con los privilegios de quien lo muestra.
+
+```js
+// Al loguear o mostrar un nombre de archivo, neutraliza los caracteres de control
+const seguro = nombre.replace(/[\x00-\x1f\x7f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
+logger.info({ archivo: seguro }, 'Archivo procesado');
+```
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -648,3 +683,4 @@ Más detalles: la documentación de Microsoft [*Naming Files, Paths, and Namespa
 - Una ruta es una secuencia de bytes (nombres separados por `/` en Unix). Suelen estar controladas en parte por el usuario (claves, archivos subidos, contenedores): trátalas como entrada peligrosa, también por defensa en profundidad.
 - Path traversal (CWE-22, #8 en 2021): `../` en la entrada sale del directorio permitido. Defensa: lista blanca sin `.`, `/`, `~`, `\`; o resolver a ruta absoluta normalizada y comprobar que sigue dentro de la raíz. SaltStack (CVE-2020-11652): `..` sin sanear → ejecución de comandos en flotas enteras.
 - Windows: rutas que cambian según la API (`\\.\`, `C:`, UNC), separadores `\` y `/`, y nombres reservados (`CON`, `NUL`, `COM1`, `LPT1`…, también con extensión y otros creados por drivers) que apuntan a dispositivos. No acabes nombres en espacio o punto.
+- Unix: un nombre de archivo es cualquier secuencia de bytes sin `\0` ni `/`: puede tener espacios, saltos de línea, *escapes*, bytes no UTF-8 o empezar por `-`. Usa `./*.pdf` en vez de `*.pdf`, y neutraliza los caracteres de control al mostrar o guardar rutas.
