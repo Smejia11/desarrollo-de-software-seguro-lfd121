@@ -958,6 +958,59 @@ Access-Control-Allow-Origin: https://app.mi-empresa.com
 
 > CORS es potente, pero conceder un acceso **amplio o demasiado permisivo** puede exponer sin querer **datos o funciones sensibles**.
 
+### Tipos de peticiones CORS: simples y con *preflight*
+
+Hay dos tipos de peticiones CORS. Es una **optimización**: las **simples** usan una sola interacción y las **con *preflight*** (verificación previa), dos. Toda petición CORS que no pueda hacerse como simple, el navegador la convierte **automáticamente** en *preflight*. Como tiene más latencia, cuando puedas escribe el código del cliente para usar peticiones simples.
+
+**Petición simple** (se cumplen todas):
+- Método **`GET`, `HEAD` o `POST`**.
+- Solo cabeceras que pone el navegador automáticamente, más algunas **"seguras" para CORS** (*CORS-safelisted*): `Accept`, `Accept-Language`, `Content-Language`, `Viewport-Width`, `Width`.
+- `Content-Type` es uno de: `application/x-www-form-urlencoded`, `multipart/form-data` o `text/plain`.
+- Algunos requisitos más (ver la especificación).
+
+El navegador envía la petición normal **añadiendo la cabecera `Origin`**. El servidor decide y responde con **`Access-Control-Allow-Origin`** (`*` = cualquier origen). El navegador compara ese valor con el origen de la petición y **solo deja al script leer la respuesta si coinciden**.
+
+**Petición con *preflight*:** antes de la petición real, el navegador envía una petición **`OPTIONS`** con el `Origin` y otros detalles para saber si es **"seguro enviarla"**. Si el servidor la aprueba, se envía la petición real. (Ojo: algunos navegadores **no siguen redirecciones** en el *preflight*; ver la documentación de Mozilla.)
+
+```mermaid
+sequenceDiagram
+    participant JS as JS en app.mi-empresa.com
+    participant API as api.mi-empresa.com
+    JS->>API: OPTIONS /pedidos (Origin, Access-Control-Request-Method: DELETE)
+    API-->>JS: Access-Control-Allow-Origin: https://app.mi-empresa.com, Allow-Methods: DELETE
+    JS->>API: DELETE /pedidos/7 (Origin: https://app.mi-empresa.com)
+    API-->>JS: 204 + Access-Control-Allow-Origin
+```
+
+> Un `POST` con `Content-Type: application/json`, o cualquier petición con `Authorization`, **siempre** lleva *preflight*.
+
+### Credenciales y CORS
+
+- **Por defecto** el navegador **no envía credenciales** (cookies ni autenticación HTTP) en una petición CORS. Hay que activarlo expresamente (`credentials: 'include'` en `fetch`, `withCredentials` en `XMLHttpRequest`).
+- Si se envían, el servidor debe responder **`Access-Control-Allow-Credentials: true`**; si no, el JavaScript no recibe el resultado.
+- **Mucho cuidado** con esto: si se usa, sé **muy estricto** con los orígenes permitidos. Es **mucho más seguro evitar** `Access-Control-Allow-Credentials`, porque permite **control programático con credenciales desde otro origen** (p. ej. leer datos privados del usuario logueado desde otro sitio).
+
+```js
+// ❌ Reflejar cualquier Origin + credenciales: cualquier web lee los datos del usuario logueado
+app.use(cors({ origin: true, credentials: true }));
+
+// ✅ Lista blanca exacta de orígenes
+app.use(cors({
+  origin: ['https://app.mi-empresa.com'],
+  methods: ['GET', 'POST'],
+  credentials: true,          // solo si de verdad hace falta
+}));
+```
+
+> El navegador **no permite** `Access-Control-Allow-Origin: *` junto con credenciales; por eso el error típico es "reflejar" el `Origin` recibido, que equivale a permitir cualquier origen.
+
+### Respuestas públicas y respuestas que dependen del origen
+
+- Si cierta información es **pública** y **nunca varía** (no depende de quién ni desde dónde se pida), considera responder `Access-Control-Allow-Origin: *` a los `GET`: así el JavaScript de cualquier sitio puede obtenerla y usarla. Facilita un poco las peticiones automatizadas (DDoS), pero muchos sitios quieren que cierto contenido sea ampliamente accesible y manejan el DDoS por otras vías.
+- Si la respuesta **varía según el origen** (pasa siempre que `Access-Control-Allow-Origin` tiene un valor concreto y no `*`), incluye **siempre** la cabecera **`Vary: Origin`**. Le dice al navegador (y a las cachés) que la respuesta depende del origen, y evita que la información de un origen **se filtre a otro** a través de CORS. (El paquete `cors` de Express la añade automáticamente.)
+
+Más información: [enable-cors.org](https://enable-cors.org/), la especificación *Fetch* de WHATWG y la documentación de Mozilla sobre *Same-origin policy* y *CORS*.
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -981,3 +1034,4 @@ Access-Control-Allow-Origin: https://app.mi-empresa.com
 - Tabnapping: un `target` con nombre propio (o `window.open` con nombre) hacia un sitio no confiable le da `window.opener`, y puede redirigir tu pestaña a una copia falsa. Usa `rel="noopener"`. `_blank`, `_self`, `_parent` y `_top` ya están protegidos; `noreferrer` solo hace falta si relajas la política de referrer.
 - SSRF (CWE-918, A10 OWASP 2021): si el servidor pide una URL que controla el usuario, este puede usar otro esquema (`file:`, `gopher:`), otro host (localhost, metadatos de la nube), puertos y codificaciones raras. Construye URLs con lo mínimo: solo `https:`, sin puerto ni usuario, lista blanca de hosts (o mapear ids), sin seguir redirecciones.
 - Política del mismo origen: el JS solo puede leer recursos de su mismo origen (protocolo + puerto + host). CORS permite relajarla declarando en cabeceras qué orígenes y métodos se aceptan; bien configurado es útil, demasiado permisivo expone datos.
+- CORS: peticiones simples (GET/HEAD/POST con cabeceras y Content-Type básicos) vs. con preflight `OPTIONS`. Evita `Access-Control-Allow-Credentials: true`; si lo usas, lista blanca exacta de orígenes (nunca reflejar cualquier `Origin`). `*` solo para datos públicos que no varían, y `Vary: Origin` cuando la respuesta depende del origen.
