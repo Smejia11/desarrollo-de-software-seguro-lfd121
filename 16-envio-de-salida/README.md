@@ -873,8 +873,9 @@ A veces los usuarios no confiables te dan datos que quieres **usar como URL** (o
 | **codificación** | Una URL puede **codificar caracteres** de muchas formas para cualquiera de estos datos (`%2e`, IPs en decimal o hexadecimal…) |
 
 ```js
-new URL('https://2130706433/');   // hostname: '2130706433' → muchas librerías la resuelven como 127.0.0.1
-new URL('https://0x7f.1/');       // otra forma de escribir 127.0.0.1
+new URL('https://2130706433/').hostname;   // '127.0.0.1' (IP escrita en decimal)
+new URL('https://0x7f.1/').hostname;       // '127.0.0.1' (otra forma de escribirla)
+// Por eso hay que comparar el hostname YA NORMALIZADO, nunca el texto original
 ```
 
 Si se engaña a un **servidor** para que pida una URL mal comprobada, se llama **falsificación de peticiones del lado del servidor** (***server-side request forgery*, SSRF**). Es el **A10 de OWASP 2021** que vimos en el curso de OWASP.
