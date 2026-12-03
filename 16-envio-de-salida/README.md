@@ -202,6 +202,38 @@ En el ecosistema Node:
 
 > Las "puertas traseras" para insertar HTML sin escapar son exactamente donde reaparece el XSS: si de verdad necesitas HTML del usuario, **sanéalo** con una librería como DOMPurify.
 
+## Cuando hay que dejar pasar HTML sin escapar
+
+A veces **sí** necesitas dejar pasar datos sin escapar: quieres que los datos no confiables tengan un efecto que el escape impediría. Ejemplo: permitir que los usuarios pongan texto en **cursiva** con `<i>` y `</i>`, aunque normalmente escaparías `<` y `>`.
+
+> Permitir **cualquier** HTML sin escapar de usuarios no confiables **aumenta mucho el riesgo**. Permite **solo las etiquetas y atributos exactos** que quieras y **escapa todo lo demás**.
+
+**El problema:** en cuanto dejas pasar algo más, el código para escapar bien se vuelve **mucho más complicado**. Hay que asegurar que:
+
+- cada etiqueta de apertura (`<i>`) tiene su **cierre**;
+- las etiquetas se **anidan correctamente**;
+- **no tienen atributos**, o esos atributos **también están permitidos**;
+- solo pasan las **etiquetas y atributos permitidos**.
+
+Muchos casos acaban en vulnerabilidad: los frameworks escapan por defecto, pero cuando los desarrolladores necesitan dejar pasar algo, a veces **dejan pasar demasiado** (p. ej. `<i onmouseover="robar()">` o `<a href="javascript:...">`).
+
+**Solución:** usa **librerías ya diseñadas** para permitir **solo lo que quieres** (lista blanca) y escapar, quitar o prohibir el resto. La mayoría de lenguajes y frameworks ya las tienen.
+
+```js
+// Node (servidor): sanitize-html con lista blanca estricta
+const sanitizeHtml = require('sanitize-html');
+const limpio = sanitizeHtml(comentario, {
+  allowedTags: ['i', 'b', 'em', 'strong'],
+  allowedAttributes: {},              // ningún atributo
+});
+// '<i onmouseover="x()">hola</i><script>robar()</script>' → '<i>hola</i>'
+
+// Navegador: DOMPurify
+el.innerHTML = DOMPurify.sanitize(comentario, { ALLOWED_TAGS: ['i', 'b'], ALLOWED_ATTR: [] });
+```
+
+> Alternativa más segura cuando encaja: no aceptar HTML, sino un formato limitado (p. ej. **Markdown**) que tu servidor convierte a HTML, **saneando también el resultado**.
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -209,3 +241,4 @@ En el ecosistema Node:
 - Protégete de clientes lentos (timeouts, libera locks antes de responder), respeta que GET/HEAD no cambian nada, y declara siempre el tipo MIME y el charset (UTF-8).
 - XSS (CWE-79, #2 del Top 25): datos del atacante mezclados sin escapar en la salida que el navegador ejecuta. Se ataca al navegador, pero la culpa es de quien genera la página. Tres tipos: persistente (BD), reflejado (URL → respuesta) y basado en DOM (el propio JS del cliente).
 - Contra el XSS: escapa la salida no confiable (`& < > " '` → entidades HTML), con el escape adecuado a cada contexto (HTML, URL, JS, cabeceras). Como hay que acertar siempre, usa frameworks con auto-escaping (React, EJS `<%= %>`, Jinja, ERB) y evita sus salidas sin escapar (`dangerouslySetInnerHTML`, `<%- %>`, `innerHTML`).
+- Si tienes que permitir algo de HTML del usuario, usa una lista blanca exacta de etiquetas y atributos con una librería probada (sanitize-html, DOMPurify); hacerlo a mano es muy fácil de hacer mal.
