@@ -15,6 +15,15 @@ Esta parte trata de cómo **verificar la seguridad del software**: los distintos
 
 > Conexión práctica: la librería `express-validator-regex-timeout-sm` ya usa varias de estas herramientas en su CI (CodeQL como SAST, Dependabot y *dependency review* como SCA, pruebas diferenciales aleatorias parecidas al *fuzzing*) y tiene un `SECURITY.md` para recibir reportes de vulnerabilidades.
 
+## Capítulos de la Parte 3
+
+| Capítulo | Contenido |
+| --- | --- |
+| **Verificación** | Cómo verificar la seguridad: **limitaciones de las herramientas**, qué es el **análisis estático** y el **dinámico**, y tipos comunes de herramientas: escáneres de código / **SAST**, ***fuzzers*** y **escáneres de aplicaciones web** |
+| **Modelado de amenazas** | Lo básico del **modelado de amenazas** y un enfoque concreto llamado **STRIDE** |
+| **Criptografía** | Cómo usar la criptografía para desarrollar software seguro: cifrado **simétrico** (clave compartida), **hashes** criptográficos, cifrado de **clave pública** (asimétrico), **almacenar contraseñas** de forma segura, **generadores de números pseudoaleatorios criptográficos** (PRNG) y **TLS** |
+| **Otros temas** | Lo que no se ha cubierto en otra parte: **gestión de la divulgación de vulnerabilidades**, **casos de aseguramiento**, lo básico **después del desarrollo**, **métodos formales** y **listas de las principales vulnerabilidades** (OWASP Top 10, CWE Top 25) |
+
 ## Ideas clave
 
 - La Parte 3 cubre verificación (SAST, SCA, fuzzing, DAST en CI), modelado de amenazas (STRIDE), despliegue y gestión de vulnerabilidades, y casos de aseguramiento / métodos formales.
