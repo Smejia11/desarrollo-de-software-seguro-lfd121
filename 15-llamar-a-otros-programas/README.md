@@ -563,6 +563,40 @@ Las rutas suelen estar **al menos parcialmente controladas por un usuario no con
 res.sendFile(path.join(__dirname, 'uploads', req.params.name));
 ```
 
+## Recorrido de directorios (*directory / path traversal*)
+
+Caso obvio: un sistema no debería permitir acceder **fuera de un directorio concreto** (p. ej. la raíz de documentos de un servidor web). Si el programa construye la ruta **concatenando** `trusted_root_path` + `username`, el atacante puede enviar como usuario `../../../mysecrets` y saltarse el límite.
+
+Esta vulnerabilidad, en la que el atacante crea nombres que **salen del área permitida**, es tan común que tiene nombre propio: **recorrido de directorios** (*directory traversal* o *path traversal*).
+
+### Cómo prevenirlo
+
+1. **Lista blanca muy limitada** para todo lo que se use en nombres de archivo. Si no permite `.`, `/`, `~` ni `\`, en la mayoría de sistemas es mucho más difícil salir del directorio raíz previsto.
+2. **Normalizar y verificar**: convierte la ruta relativa en una **ruta absoluta normalizada**, elimina todos los `..` y **comprueba que el resultado sigue dentro** de la zona correcta del sistema de archivos.
+
+```js
+const path = require('node:path');
+const ROOT = path.resolve(__dirname, 'uploads');
+
+app.get('/files/:name', (req, res) => {
+  const name = req.params.name;
+  // 1. Lista blanca: solo letras, dígitos, guion y un punto de extensión
+  if (!/^[a-zA-Z0-9_-]{1,64}(\.[a-zA-Z0-9]{1,8})?$/.test(name)) return res.status(400).end();
+  // 2. Normalizar y comprobar que sigue dentro de ROOT
+  const full = path.resolve(ROOT, name);
+  if (!full.startsWith(ROOT + path.sep)) return res.status(400).end();
+  res.sendFile(full);
+});
+```
+
+> Ojo: `startsWith(ROOT)` sin el separador final dejaría pasar `/app/uploads-secretos/`. Compara con `ROOT + path.sep`.
+
+### Caso real: SaltStack ([CVE-2020-11652](https://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2020-11652))
+
+**SaltStack** es una herramienta de gestión de configuración y orquestación de infraestructuras con muchos equipos. Un método **no saneaba bien un parámetro**, y permitía elementos `..` en el nombre de archivo que construía. Resultado: los atacantes podían hacer que **grupos enteros de máquinas ejecutaran los comandos que quisieran**.
+
+> Path traversal: [CWE-22](https://cwe.mitre.org/data/definitions/22.html), **#8** del CWE Top 25 en 2021 (#10 en 2019).
+
 ## Ideas clave
 
 - Al llamar a otro programa (SO, BD, servicio), los datos no confiables pueden convertirse en **código**: usa APIs que separen datos y comandos (consultas parametrizadas, `execFile` en vez de `exec`).
@@ -580,3 +614,4 @@ res.sendFile(path.join(__dirname, 'uploads', req.params.name));
 - Inyección de comandos del SO (CWE-78, #5 en 2021): no mezcles datos del atacante en comandos de shell. Llama al programa directamente (`execFile`/`spawn` sin shell en Node, `subprocess` sin `shell=True` en Python, `execve` en C). Si hay que usar shell: lista blanca de caracteres, escapar/entrecomillar todo, y cuidado con argumentos que empiezan por `-` o `/` (usa `--`).
 - Cualquier formato con metacaracteres o intérprete (JSON, YAML, XML, LDAP, plantillas…) puede sufrir inyección: usa APIs que escapen solas (`JSON.stringify`, no armar JSON a mano). EL injection (CWE-917): expresiones evaluadas dos veces en Spring; pruébalo con `${99999+1}`.
 - Una ruta es una secuencia de bytes (nombres separados por `/` en Unix). Suelen estar controladas en parte por el usuario (claves, archivos subidos, contenedores): trátalas como entrada peligrosa, también por defensa en profundidad.
+- Path traversal (CWE-22, #8 en 2021): `../` en la entrada sale del directorio permitido. Defensa: lista blanca sin `.`, `/`, `~`, `\\`; o resolver a ruta absoluta normalizada y comprobar que sigue dentro de la raíz. SaltStack (CVE-2020-11652): `..` sin sanear → ejecución de comandos en flotas enteras.
