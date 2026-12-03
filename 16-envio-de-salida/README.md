@@ -234,6 +234,54 @@ el.innerHTML = DOMPurify.sanitize(comentario, { ALLOWED_TAGS: ['i', 'b'], ALLOWE
 
 > Alternativa más segura cuando encaja: no aceptar HTML, sino un formato limitado (p. ej. **Markdown**) que tu servidor convierte a HTML, **saneando también el resultado**.
 
+## Escapar URLs incrustadas
+
+Nos hemos centrado en HTML porque es el mayor problema de las aplicaciones web, pero el HTML puede **incrustar otros tipos de datos**, y uno de los más comunes son las **URLs**. **También hay que escaparlas**, y sus reglas **son distintas**.
+
+Sintaxis general de una URL:
+
+```text
+scheme:[//authority]path[?query][#fragment]
+```
+
+| Parte | En `https://www.linuxfoundation.org/about/` | En `https://example.com/search?q=hello%20world` |
+| --- | --- | --- |
+| **scheme** | `https` | `https` |
+| **authority** | `www.linuxfoundation.org` | `example.com` |
+| **path** | `/about/` | `/search` |
+| **query** | — | `q=hello%20world` |
+| **fragment** | — | — |
+
+### Cómo escapar
+
+A veces necesitas caracteres especiales en el **path**, la **query** o el **fragment**. La forma convencional:
+
+1. Asegúrate de que los datos están codificados en **UTF-8**.
+2. Escapa como **`%hh`** (`hh` = valor hexadecimal del byte) **todos los bytes** excepto los "seguros", que normalmente son:
+
+```text
+A–Z  a–z  0–9  .  -  *  _
+```
+
+- Por ejemplo, el **espacio** se escapa como **`%20`**.
+- `java.net.URLEncoder.encode()` de Java convierte los espacios en **`+`** en vez de `%20`; **ambas convenciones** se usan mucho (`+` es típico de formularios, `application/x-www-form-urlencoded`).
+
+```js
+// JavaScript
+encodeURIComponent('hola mundo & ñ/?#');
+// → 'hola%20mundo%20%26%20%C3%B1%2F%3F%23'   (la ñ es UTF-8: C3 B1)
+
+new URLSearchParams({ q: 'hola mundo & ñ' }).toString();
+// → 'q=hola+mundo+%26+%C3%B1'                 (espacios como +)
+
+// ❌ Concatenar: un & o # del usuario rompe o cambia la URL
+const url = `/buscar?q=${texto}&page=1`;
+// ✅
+const url = `/buscar?q=${encodeURIComponent(texto)}&page=1`;
+```
+
+> Escapar no basta para el **scheme**: si el usuario controla una URL completa (p. ej. en `href`), comprueba con una lista blanca que sea `http:` o `https:`, para bloquear `javascript:alert(1)`.
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -242,3 +290,4 @@ el.innerHTML = DOMPurify.sanitize(comentario, { ALLOWED_TAGS: ['i', 'b'], ALLOWE
 - XSS (CWE-79, #2 del Top 25): datos del atacante mezclados sin escapar en la salida que el navegador ejecuta. Se ataca al navegador, pero la culpa es de quien genera la página. Tres tipos: persistente (BD), reflejado (URL → respuesta) y basado en DOM (el propio JS del cliente).
 - Contra el XSS: escapa la salida no confiable (`& < > " '` → entidades HTML), con el escape adecuado a cada contexto (HTML, URL, JS, cabeceras). Como hay que acertar siempre, usa frameworks con auto-escaping (React, EJS `<%= %>`, Jinja, ERB) y evita sus salidas sin escapar (`dangerouslySetInnerHTML`, `<%- %>`, `innerHTML`).
 - Si tienes que permitir algo de HTML del usuario, usa una lista blanca exacta de etiquetas y atributos con una librería probada (sanitize-html, DOMPurify); hacerlo a mano es muy fácil de hacer mal.
+- Las URLs incrustadas tienen su propio escape: UTF-8 y luego `%hh` para todo byte que no sea `A-Z a-z 0-9 . - * _` (espacio = `%20` o `+`). En JS, `encodeURIComponent`/`URLSearchParams`; y lista blanca de schemes (`http`/`https`) si el usuario controla la URL entera.
