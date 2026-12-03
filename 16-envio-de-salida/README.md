@@ -391,6 +391,59 @@ app.use(helmet.contentSecurityPolicy({
 }));
 ```
 
+### Relajar la CSP solo donde haga falta
+
+Como siempre, el objetivo es el **mínimo privilegio**: una CSP **lo más restrictiva posible**. El mayor beneficio llega si adaptas el sistema para usar una CSP estricta en **todas** las páginas, pero **incluso una pequeña restricción ayuda**. Aun así, algunas páginas necesitan excepciones:
+
+| Estrategia | Cómo | Cuidado |
+| --- | --- | --- |
+| **CSP restrictiva en la mayoría de páginas** | Solo scripts y estilos de ubicaciones concretas de tu sitio (**nunca en línea**); relaja solo las páginas donde hoy sea difícil | — |
+| **Permitir sitios concretos** | Añadir en `default-src` (o `script-src`/`style-src`) otros sitios que listas: le dices al navegador que **confías plenamente** en ellos | Puede **perjudicar la privacidad**: cada organización que gestiona esos sitios sabe **cuándo** un usuario (y su **IP**) les pide algo |
+| **Permitir *hashes* concretos** | Permitir un script en línea concreto por su **hash criptográfico**: `'<algoritmo>-<valor-en-base64>'` | Útil para scripts en línea existentes, pero a largo plazo es mejor **moverlos a un archivo aparte** |
+
+```http
+Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-HASH'
+```
+
+```html
+<!-- Solo se ejecuta si su hash SHA-256 coincide exactamente con el de la CSP -->
+<script>alert('hola');</script>
+<!-- 'sha256-KF3mG/vuwMm/EEQ+2tzMrPv92uaP5iiduz51ZOpafHk=' -->
+```
+
+Si el atacante cambia **un solo carácter** del script, el hash ya no coincide y el navegador no lo ejecuta.
+
+### Otras protecciones de la CSP: `frame-ancestors` (clickjacking)
+
+La CSP tiene más **directivas** para limitar privilegios. Una especialmente importante es **`frame-ancestors`**, que ayuda contra el ***clickjacking***: el atacante "**secuestra**" un clic que el usuario quería hacer para otra cosa. Suele hacerlo abusando de los **frames** de HTML: carga tu sitio en un `<iframe>` invisible encima de un botón suyo, y el usuario cree que pulsa "Ver vídeo" cuando en realidad pulsa "Transferir" en tu sitio.
+
+Se evita indicando **qué páginas pueden enmarcar** tu contenido:
+
+| Situación | Directiva |
+| --- | --- |
+| Tu sitio **no usa** frames | `frame-ancestors 'none';` |
+| Tu sitio **sí usa** frames (solo propios) | `frame-ancestors 'self';` |
+
+> Es el sustituto moderno de la cabecera `X-Frame-Options: DENY` / `SAMEORIGIN`.
+
+### Desarrollar pensando en la CSP
+
+Al desarrollar un sitio, conviene **recorrer la especificación de la CSP y restringir todo lo posible**: cuanto menos permitas, **menos podrá hacer el atacante** si se cuela un error.
+
+```js
+app.use(helmet.contentSecurityPolicy({
+  directives: {
+    defaultSrc: ["'self'"],
+    objectSrc: ["'none'"],
+    baseUri: ["'self'"],
+    frameAncestors: ["'none'"],
+    formAction: ["'self'"],
+  },
+}));
+```
+
+Hay **otras cabeceras HTTP** que ayudan a endurecer un sitio; son el tema de la siguiente unidad.
+
 ## Ideas clave
 
 - La salida también es un punto de ataque: lo que envías al navegador u otro sistema puede convertirse en código (XSS).
@@ -402,3 +455,4 @@ app.use(helmet.contentSecurityPolicy({
 - Las URLs incrustadas tienen su propio escape: UTF-8 y luego `%hh` para todo byte que no sea `A-Z a-z 0-9 . - * _` (espacio = `%20` o `+`). En JS, `encodeURIComponent`/`URLSearchParams`; y lista blanca de schemes (`http`/`https`) si el usuario controla la URL entera.
 - Sin framework con auto-escaping: wrapper que escape Y escriba en un solo paso. Filtrar la entrada con dureza ayuda pero no basta (O'Malley). `HttpOnly` es un endurecimiento leve. Ninguna medida sola basta: combina auto-escaping con CSP.
 - CSP: defensa en profundidad que limita el daño de un XSS. Envíala como cabecera HTTP (mejor que `<meta>`). `default-src 'self'` solo permite recursos del propio sitio y bloquea scripts/estilos en línea y `eval`, así que saca todo el JS y CSS a archivos aparte. Usa la CSP más restrictiva posible y relájala solo donde haga falta.
+- Mínimo privilegio en la CSP: estricta en casi todas las páginas; si hace falta, permite sitios concretos (cuidado con la privacidad) o hashes de scripts en línea (mejor moverlos a archivos). `frame-ancestors 'none'` (o `'self'`) evita el clickjacking.
