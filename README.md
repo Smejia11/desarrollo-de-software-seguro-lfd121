@@ -53,7 +53,10 @@ El curso se organiza en tres partes:
 15. [Llamar a otros programas](15-llamar-a-otros-programas/README.md) — inyección SQL y de comandos, rutas seguras, errores, logs y DoS
 16. [Envío de salida](16-envio-de-salida/README.md) — XSS, cabeceras HTTP de endurecimiento y formato seguro
 17. [Parte 3: Verificación y temas especializados](17-parte-3-verificacion-y-temas-especializados/README.md) — objetivos: SAST, SCA, fuzzing, STRIDE, despliegue, métodos formales
-18. [Verificación](18-verificacion/README.md) — límites de las herramientas, análisis estático y dinámico, SAST, fuzzers, escáneres web
+18. [Verificación](18-verificacion/README.md) — límites de las herramientas, SAST, SCA, pruebas y cobertura, fuzzing, escáneres web
+19. [Modelado de amenazas](19-modelado-de-amenazas/README.md) — cuándo y cómo modelar, DFD, STRIDE y ejercicios
+20. [Criptografía](20-criptografia/README.md) — AES-GCM, hashes, clave pública, CSPRNG, contraseñas (Argon2id), TLS, tiempo constante, poscuántica
+21. [Otros temas](21-otros-temas/README.md) — divulgación de vulnerabilidades, casos de aseguramiento, CI/CD seguro, despliegue, IA, métodos formales, OWASP Top 10 y CWE Top 25
 
 ## Progreso
 
@@ -76,10 +79,15 @@ El curso se organiza en tres partes:
 | Llamar a otros programas | Completado |
 | Envío de salida | Completado |
 | Parte 3: introducción | Completado |
-| Verificación | En curso |
-| Parte 1 — Requisitos, diseño y reutilización | Pendiente |
-| Parte 2 — Implementación | Pendiente |
-| Parte 3 — Verificación y temas especializados | Pendiente |
+| Verificación | Completado |
+| Modelado de amenazas | Completado |
+| Criptografía | Completado |
+| Otros temas | Completado |
+| Parte 1 — Requisitos, diseño y reutilización | Completado |
+| Parte 2 — Implementación | Completado |
+| Parte 3 — Verificación y temas especializados | Completado |
+
+✅ **Curso completado** — certificado emitido el 4 de diciembre de 2026 ([insignia en Credly](https://www.credly.com/)).
 
 ---
 
